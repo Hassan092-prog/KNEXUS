@@ -1,7 +1,7 @@
 # KNEXUS Project Status
 
-**Date**: 14 November 2026
-**Phase 1 Status**: Phase 1 demo-ready - final sign-off pending (Hassan).
+**Date**: 1 December 2026
+**Phase 1 Status**: Phase 1 complete - signed off by Hassan (team agreed) on 1 December 2026.
 
 ## Merged into `main`
 - **PR #15** (Naveed): Hosted generation evaluation harness and adapter corrections.
@@ -36,9 +36,12 @@
   - Browser UI verified live end-to-end (`http://192.168.1.92:5174`).
   - Ingested 45-page real text PDF in 11.5s using `TOKEN_COUNT_BYTE_BOUND_SKIP=true` (47 chunks).
   - Clean demo database `knexus_demo` created, seeded, and verified with all 5 demo documents in `complete` status.
+- **2026-11-26**: Server rebuilt after reboot (permanent worktree); Hassan's browser test passed: upload, cited answers, abstention, scanned-PDF rejection.
 
-## Remaining Steps to Phase 1 Complete
-1. Hassan signs off Phase 1 after live rehearsal review.
+## Phase 2 Candidates
+1. UI and frontend improvements (Naveed, Zaid).
+2. OCR for scanned/image PDFs.
+3. Safe, specific processing error messages.
 
 ## Branch Policy
 - The only remote branches are `main`, `dev-hassan`, `dev-naveed`, and `dev-zaid`.

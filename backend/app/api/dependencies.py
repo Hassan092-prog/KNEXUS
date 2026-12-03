@@ -8,10 +8,13 @@ import httpx
 from fastapi import Depends, Request
 from fastapi.params import Depends as DependsSentinel
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.api.errors import APIProblem
+from app.core.auth import SESSION_COOKIE_NAME, resolve_session_user
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.demo_identity import build_demo_actor
+from app.core.demo_identity import build_demo_actor, expand_effective_roles
 from app.core.dispatch_policy import BlockedLiveDispatchPolicy, DispatchPolicy, MockDispatchPolicy, ServerApprovedLiveDispatchPolicy
 from app.core.generation import GenerationService
 from app.core.quota import QuotaCampaignError, QuotaError, QuotaLedger, get_process_quota_ledger, validate_dispatch_campaign
@@ -30,8 +33,8 @@ _IDENTITY_FIELDS = {
 }
 
 
-def get_current_actor(request: Request) -> ActorContext:
-    """Phase 1 identity is fixed on the server; this is not authentication."""
+def reject_caller_supplied_identity(request: Request) -> None:
+    """Reject any query parameter or header attempting to supply actor or tenant identity."""
     supplied = set(request.query_params.keys())
     supplied.update(name.lower().replace("_", "-") for name in request.headers.keys())
     if _IDENTITY_FIELDS.intersection(supplied):
@@ -40,6 +43,37 @@ def get_current_actor(request: Request) -> ActorContext:
             "VALIDATION_ERROR",
             "Caller-supplied identity is not accepted.",
         )
+
+
+async def _resolve_session_actor(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> ActorContext | None:
+    reject_caller_supplied_identity(request)
+    if settings.AUTH_MODE != "session":
+        return None
+    _, user = await resolve_session_user(db, request.cookies.get(SESSION_COOKIE_NAME))
+    return ActorContext(
+        user_id=user.id,
+        org_id=user.org_id,
+        effective_roles=expand_effective_roles(user.role),
+    )
+
+
+def get_current_actor(
+    request: Request,
+    _session_actor: ActorContext | None = Depends(_resolve_session_actor),
+) -> ActorContext:
+    """Resolve current actor from fixed demo config or active server-side session."""
+    reject_caller_supplied_identity(request)
+    if isinstance(_session_actor, DependsSentinel):
+        if settings.AUTH_MODE != "demo":
+            raise APIProblem(401, "UNAUTHENTICATED", "Authentication is required.")
+        return build_demo_actor(settings.DEMO_ACTOR_ROLE)
+    if settings.AUTH_MODE == "session":
+        if _session_actor is None:
+            raise APIProblem(401, "UNAUTHENTICATED", "Authentication is required.")
+        return _session_actor
     return build_demo_actor(settings.DEMO_ACTOR_ROLE)
 
 

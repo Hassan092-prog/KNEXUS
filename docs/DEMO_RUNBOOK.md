@@ -185,6 +185,12 @@ export QUOTA_IN_FLIGHT_TIMEOUT_SECONDS=200
 # CORS settings for browser LAN access
 export BACKEND_CORS_ORIGINS='["http://localhost:5173", "http://127.0.0.1:5173", "http://192.168.1.92:5173", "http://192.168.1.92:5174", "http://localhost:5174", "http://127.0.0.1:5174"]'
 
+# Authentication & Session Settings (not yet enabled on the demo; set AUTH_MODE=session to require login)
+export AUTH_MODE="demo"
+export SESSION_TTL_MINUTES=480
+# Default is true (HTTPS); set false only for HTTP LAN demo when AUTH_MODE=session
+export COOKIE_SECURE=false
+
 # Demo Actor Role, Quota, Campaign and Module Resolution
 export DEMO_ACTOR_ROLE="orgadmin"
 export QUOTA_ENABLED=True

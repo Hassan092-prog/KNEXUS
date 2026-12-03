@@ -1,5 +1,5 @@
-"""SQLAlchemy models for the KNEXUS Phase 1 persistence layer."""
-from app.models.core import Organization, User
+"""SQLAlchemy models for the KNEXUS persistence layer."""
+from app.models.core import AuthSession, Organization, User
 from app.models.documents import (
     VECTOR_DIMENSIONS,
     Document,
@@ -10,6 +10,7 @@ from app.models.documents import (
 
 __all__ = [
     "VECTOR_DIMENSIONS",
+    "AuthSession",
     "Document",
     "DocumentChunk",
     "Embedding",

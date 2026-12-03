@@ -7,8 +7,8 @@ Global transport notes:
 
 - Base URL: `/api/v1` (settings-controlled; `.env.example` has `API_V1_PREFIX=/api/v1`).
 - Every response carries `X-Request-ID` (UUID) middleware header.
-- **No authentication** in Phase 1. Server fixes the actor `orgadmin` (effective `[orgadmin, manager, employee]`, `user_id 00000000-0000-4000-8000-000000000031`, `org_id …0032`). Client identity isn't just unused — sending it is rejected.
-- Error envelope for all client-visible errors: `{ detail, code, request_id }` with codes `VALIDATION_ERROR | INVALID_FILE | FILE_TOO_LARGE | UNAUTHORIZED | FORBIDDEN | NOT_FOUND | CONFLICT | PROVIDER_UNAVAILABLE | INVALID_CITATIONS | INTERNAL_ERROR`.
+- **Authentication (`AUTH_MODE=demo|session`)**: Phase 1 `demo` mode (default) fixes the actor on the server. Phase 2 slice 1 adds server-side opaque sessions (`AUTH_MODE=session`): `knexus_session` HttpOnly/SameSite=Lax cookie, `withCredentials: true` on the browser client, and `X-KNEXUS-CSRF: 1` header on every `POST`/`PUT`/`PATCH`/`DELETE` except `/api/v1/auth/login` (`403 CSRF_REQUIRED`). Sending client identity fields (`x-user-id`, `x-org-id`, `role`, etc.) remains rejected (`422`).
+- Error envelope for all client-visible errors: `{ detail, code, request_id }` with Phase 1 codes `VALIDATION_ERROR | INVALID_FILE | FILE_TOO_LARGE | UNAUTHORIZED | FORBIDDEN | NOT_FOUND | CONFLICT | PROVIDER_UNAVAILABLE | INVALID_CITATIONS | INTERNAL_ERROR`, plus Phase 2 auth codes `INVALID_CREDENTIALS | TOO_MANY_ATTEMPTS | UNAUTHENTICATED | CSRF_REQUIRED`.
 - CORS whitelist: `http://localhost:3000|5173`, `127.0.0.1:3000|5173` — dev frontend must run on port 5173 (Vite default).
 
 ## Endpoints
@@ -17,6 +17,9 @@ Global transport notes:
 |---|---|---|---|---|---|---|---|---|
 | Root | `/` | GET | — | `{message, docs, health}` | none | generic | Implemented (`main.py:71`) | Not used by UI (links only) |
 | Health | `/api/v1/health` | GET | — | `{status:"healthy"\|"degraded", app, environment, database:"connected"\|"unavailable", pgvector_extension, generation:"configured"\|"not_configured", embedding, ollama}` | none | Always 200 | Implemented (`health.py`) — **diagnostic only, not readiness**; still reports Ollama reachability (hosted model/keys may change this after Hassan's migration) | Optional sidebar "Connection" indicator; do not gate pages |
+| Login | `/api/v1/auth/login` | POST | JSON: `{organization_slug, email, password}` | 200 `{user:{id, email, full_name, role, effective_roles}, expires_at}` + `Set-Cookie: knexus_session` | public (no CSRF header required) | 401 `INVALID_CREDENTIALS`; 422 `VALIDATION_ERROR`; 429 `TOO_MANY_ATTEMPTS` | Implemented (`auth.py`) | Phase 2 login form |
+| Logout | `/api/v1/auth/logout` | POST | empty body | 204 + clears `knexus_session` cookie | `X-KNEXUS-CSRF: 1` in `session` mode (works even if cookie missing/invalid) | 403 `CSRF_REQUIRED` | Implemented (`auth.py`) | Sign-out action |
+| Current user | `/api/v1/auth/me` | GET | — | 200 `{id, email, full_name, role, effective_roles}` | `knexus_session` cookie | 401 `UNAUTHENTICATED` | Implemented (`auth.py`) | Session bootstrap / current actor check |
 | Upload | `/api/v1/documents/upload` | POST | multipart/form-data: `file` (one, PDF/DOCX, ≤ 10 MiB); `allowed_roles` (repeated form fields, ≥1 of `employee\|manager\|orgadmin\|superadmin`, no dupes); `title` (optional, ≤512); `description` (optional, ≤2000). Must contain no `org_id`/`user_id`/etc. | 202 `{document_id:UUID, task_id:UUID, status:"queued", message:str}` | none | 413 `FILE_TOO_LARGE`; 400 `INVALID_FILE` (bad name/signature/no extractable text); 422 `VALIDATION_ERROR`; 500 `INTERNAL_ERROR` | Implemented (`documents.py:84`) | Uploader page (Phase 2, Z03). Frontend should prevent double-submit because backend creates a new document every attempt (no dedup) |
 | List | `/api/v1/documents` | GET | query: `limit` (1–100, default 20), `offset` (≥0) | 200 `DocumentList`: `{data: DocumentSummary[], meta:{total,limit,offset}}` where `DocumentSummary` = `{id, title, source_type:"pdf"\|"docx", status:"queued"\|"processing"\|"complete"\|"failed", allowed_roles:Role[], chunk_count, created_at:ISO8601+tz}` | none | 422 | Implemented (`documents.py:205`) | Document library list (Phase 2, Z03) |
 | Detail | `/api/v1/documents/{document_id}` | GET | path: `document_id` UUID | 200 `DocumentDetail` = `DocumentSummary` + `{description\|null, metadata:object}` | none | 404 `NOT_FOUND` (missing/cross-tenant/deleted), 403 `FORBIDDEN` (role), 422 | Implemented (`documents.py:241`) | Document details page (Phase 2, Z03) |
@@ -51,7 +54,7 @@ curl -X POST http://localhost:8000/api/v1/documents/upload \
 
 ## Documented-but-unimplemented / phase-2 endpoints (do not build UI against these)
 
-- Login / refresh / logout / session-revocation — not present.
+- User registration / password reset / admin user provisioning — not present (`python -m app.db.set_password` CLI provisions password hashes server-side).
 - Document deletion, retry upload, chunk/page source download, query history, streaming — not present.
 - Admin/user/organization management, audit log — Phase 2 contract.
 - Hosted generation/embedding acceptance — code exists, but final acceptance gate unresolved (Hassan/Naveed).

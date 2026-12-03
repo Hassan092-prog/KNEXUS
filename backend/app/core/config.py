@@ -193,6 +193,9 @@ class Settings(BaseSettings):
     RETRIEVAL_MIN_SIMILARITY: float = Field(default=0.35, ge=-1, le=1)
 
     # Security & Auth
+    AUTH_MODE: Literal["demo", "session"] = "demo"
+    SESSION_TTL_MINUTES: int = Field(default=480, gt=0)
+    COOKIE_SECURE: bool = True
     SECRET_KEY: str = "knexus-super-secret-development-key-change-in-production-123456"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
@@ -204,6 +207,13 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
         "http://127.0.0.1:3000",
     ]
+
+    @field_validator("BACKEND_CORS_ORIGINS", mode="after")
+    @classmethod
+    def _reject_wildcard_cors_origin(cls, origins: list[str]) -> list[str]:
+        if any(origin.strip() == "*" for origin in origins):
+            raise ValueError("Wildcard '*' is forbidden in BACKEND_CORS_ORIGINS when credentials are enabled.")
+        return origins
 
     model_config = SettingsConfigDict(
         env_file=REPOSITORY_ENV_FILE,

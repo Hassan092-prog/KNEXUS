@@ -327,7 +327,7 @@ async def test_demo_seed_idempotence_across_sessions_and_inactive_rejection(pg_e
 
     # Remove this test's committed reserved IDs before each inactive-record case.
     async with Session() as s:
-        await s.execute(delete(User).where(User.id==actor.user_id))
+        await s.execute(delete(User).where(User.org_id==actor.org_id))
         await s.execute(delete(Organization).where(Organization.id==actor.org_id))
         await s.commit()
 
@@ -347,7 +347,7 @@ async def test_demo_seed_idempotence_across_sessions_and_inactive_rejection(pg_e
     async with Session() as s:
         persisted_org=await s.get(Organization,actor.org_id)
         assert persisted_org is not None and persisted_org.is_active is False
-        await s.execute(delete(User).where(User.id==actor.user_id))
+        await s.execute(delete(User).where(User.org_id==actor.org_id))
         await s.execute(delete(Organization).where(Organization.id==actor.org_id))
         await s.commit()
 
@@ -369,7 +369,7 @@ async def test_demo_seed_idempotence_across_sessions_and_inactive_rejection(pg_e
         persisted_user=await s.get(User,actor.user_id)
         assert persisted_org is not None and persisted_org.is_active is True
         assert persisted_user is not None and persisted_user.is_active is False
-        await s.execute(delete(User).where(User.id==actor.user_id))
+        await s.execute(delete(User).where(User.org_id==actor.org_id))
         await s.execute(delete(Organization).where(Organization.id==actor.org_id))
         await s.commit()
 

@@ -223,3 +223,14 @@ Upload demo documents and query through the frontend or via `POST /api/v1/query`
 - **Scanned/image PDFs**: Scanned and image-only PDFs are rejected at upload with `400 Bad Request` / `INVALID_FILE` ("The document contains no extractable text"); no OCR in Phase 1; recommend saving from the authoring app as a text-searchable PDF or DOCX.
 - **Provider rate limits**: ~30s minimum interval between questions on the Groq free tier to respect the 8,000 TPM limit.
 - **Processing error detail**: Background document processing failures display a safe generic message in the UI; specific error causes are written only to backend server logs.
+
+### 5. Login Demo Users (`AUTH_MODE=session`)
+`python -m app.db.demo_seed` creates three synthetic users under organization slug `knexus-demo` (with `password_hash = null` until provisioned):
+- `demo@knexus.invalid` (`orgadmin`)
+- `manager@knexus.invalid` (`manager`)
+- `employee@knexus.invalid` (`employee`)
+
+Hassan sets each account's password interactively on the server using `set_password` (minimum 12 characters; passwords are never stored in docs or repo):
+```bash
+PYTHONPATH=backend:. backend/venv/bin/python -m app.db.set_password --org-slug knexus-demo --email employee@knexus.invalid
+```

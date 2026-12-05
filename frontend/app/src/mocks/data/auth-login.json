@@ -1,0 +1,10 @@
+{
+  "user": {
+    "id": "00000000-0000-4000-8000-000000000041",
+    "email": "employee@example.com",
+    "full_name": "Demo Employee",
+    "role": "employee",
+    "effective_roles": ["employee"]
+  },
+  "expires_at": "2030-01-01T00:00:00Z"
+}

@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router-dom"
+import type { RouteObject } from "react-router-dom"
 
 import { RootLayout } from "@/app/layouts/root-layout"
 import { NotFoundPage } from "@/app/router/not-found-page"
@@ -6,13 +6,12 @@ import { DashboardPage } from "@/features/dashboard/components/dashboard-page"
 import { DocumentLibraryPage } from "@/features/documents/components/document-library-page"
 import { DocumentDetailPage } from "@/features/documents/components/document-detail-page"
 import { AssistantPage } from "@/features/assistant/components/assistant-page"
+import { LoginPage } from "@/features/auth/components/login-page"
+import { RequireSession } from "@/features/auth/components/require-session"
+import { env } from "@/lib/env"
 
-/**
- * Initial Phase 1 routes. Workflow features ship in later phases —
- * these routes establish the shell structure only.
- */
-export const router = createBrowserRouter([
-  {
+export function createAppRoutes(): RouteObject[] {
+  const workspace: RouteObject = {
     element: <RootLayout />,
     children: [
       { index: true, element: <DashboardPage /> },
@@ -21,5 +20,12 @@ export const router = createBrowserRouter([
       { path: "assistant", element: <AssistantPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
-  },
-])
+  }
+
+  if (env.authMode === "demo") return [workspace]
+
+  return [
+    { path: "login", element: <LoginPage /> },
+    { element: <RequireSession />, children: [workspace] },
+  ]
+}

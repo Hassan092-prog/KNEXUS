@@ -1,0 +1,5 @@
+{
+  "detail": "Too many failed login attempts. Try again later.",
+  "code": "TOO_MANY_ATTEMPTS",
+  "request_id": "00000000-0000-4000-8000-000000000043"
+}

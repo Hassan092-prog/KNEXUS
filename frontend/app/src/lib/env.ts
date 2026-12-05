@@ -10,6 +10,8 @@ export const env = {
   apiTimeoutMs: parseTimeout(import.meta.env.VITE_API_TIMEOUT_MS),
   /** API mode: "mock" serves fixture-backed responses, "live" the backend. */
   dataMode: import.meta.env.VITE_DATA_MODE === "live" ? "live" : "mock",
+  /** Authentication mode, independent of the source of API data. */
+  authMode: import.meta.env.VITE_AUTH_MODE === "session" ? "session" : "demo",
   /** Artificial delay applied to mock-mode responses. */
   mockDelayMs: parseTimeout(import.meta.env.VITE_MOCK_DELAY_MS) ?? 0,
 } as const

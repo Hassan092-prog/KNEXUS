@@ -1,7 +1,7 @@
 import { apiClient } from "@/lib/api/client"
 import { queryRequestSchema, queryResponseSchema } from "@/lib/api/contracts"
 import type { QueryRequest, QueryResponse } from "@/features/assistant/types/assistant.types"
-import { parseOrThrow } from "@/features/documents/services/document.live.api"
+import { parseOrThrow } from "@/lib/api/parse-response"
 
 /**
  * Live implementation of the AssistantApi against `POST /api/v1/query`.

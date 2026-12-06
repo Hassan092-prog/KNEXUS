@@ -21,7 +21,8 @@ The revised target uses hosted embeddings; the schema remains vector(384) until 
 | Table | Implemented rules |
 |---|---|
 | `organizations` | UUID key, unique nonblank slug, nonblank name, active flag |
-| `users` | Tenant-owned UUID, unique email per organization, lowercase canonical role, active/demo flags; no password/session implementation |
+| `users` | Tenant-owned UUID, unique email per organization, lowercase canonical role, active/demo flags, nullable `password_hash` (`null` = cannot log in) |
+| `auth_sessions` | Opaque server-side sessions (`0002_auth_sessions`): UUID PK, same-tenant composite FK `(org_id, user_id)` to `users(org_id, id)`, unique indexed 64-char SHA-256 `token_hash`, `created_at`, `expires_at`, `last_seen_at`, nullable `revoked_at` |
 | `documents` | Uploader must belong to the same organization; PDF/DOCX only; positive file size up to 10 MiB; nonempty valid-role JSON array; lifecycle and nonnegative chunk count; storage key, original filename, metadata and deletion flag |
 | `document_chunks` | Same-tenant document; unique organization/document/chunk position; stable UUID, zero-based index, content 1-8000 characters, optional one-based page/token count and source metadata |
 | `embeddings` | Same-tenant exact document/chunk tuple; `vector(384)`; model/revision metadata; unique chunk/model/revision and at most one active embedding per chunk |
@@ -70,4 +71,4 @@ The helper neither authenticates callers nor initializes documents or users gene
 
 ## Later schema
 
-Authentication credentials/sessions, history, append-only audit, governed action envelopes/approval/execution and sandbox tasks are future migrations. Do not present illustrative table names as implemented. Review least-privilege runtime roles, transactional integrity and concurrency before building those features.
+Authentication credentials and server-side sessions (`users.password_hash`, `auth_sessions`) are implemented in migration `0002_auth_sessions`. Query history, append-only audit, governed action envelopes/approval/execution and sandbox tasks remain future migrations. Do not present unmigrated illustrative table names as implemented. Review least-privilege runtime roles, transactional integrity and concurrency before building those features.

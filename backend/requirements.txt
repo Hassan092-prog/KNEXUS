@@ -23,7 +23,7 @@ pdfplumber>=0.11.0
 python-docx>=1.1.2
 
 # Security & Auth
-python-jose[cryptography]>=3.3.0
+argon2-cffi>=23.1.0
 passlib[bcrypt]>=1.7.4
 
 # Environment & Utilities

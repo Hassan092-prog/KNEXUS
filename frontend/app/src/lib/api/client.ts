@@ -10,8 +10,8 @@ import { ApiError } from "@/lib/api/error"
  * - Base URL comes from `VITE_API_BASE_URL` (backend prefix `/api/v1` is
  *   appended per request — the same value the backend exposes as
  *   `API_V1_PREFIX`, never hardcoded beyond that segment).
- * - No identity of any kind is attached: Phase 1 identity is server-owned and
- *   the backend rejects identity-bearing fields outright.
+ * - The browser sends the session cookie. Request payloads carry no actor
+ *   identity fields.
  * - Failures leave this client as the normalized `ApiError`, preserving the
  *   HTTP status, canonical `code`, safe `detail` and `request_id` envelope.
  */
@@ -38,6 +38,7 @@ function readRequestId(headers: RawAxiosResponseHeaders | undefined): string | u
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000
+const MUTATION_METHODS = new Set(["post", "put", "patch", "delete"])
 
 /** Normalizes a failed request into the contract-shaped `ApiError` chain.
  *  Exported so transport-failure tests exercise the exact production path. */
@@ -45,7 +46,7 @@ export function normalizeRejection(error: unknown): ApiError {
   if (error instanceof ApiError) return error
 
   const axiosError = axios.isAxiosError(error)
-    ? AxiosError.from(error)
+    ? error
     : new AxiosError(error instanceof Error ? error.message : "Request failed")
   const response = axiosError.response
   const status = response?.status
@@ -54,6 +55,9 @@ export function normalizeRejection(error: unknown): ApiError {
   if (status !== undefined) {
     const envelope = apiErrorResponseSchema.safeParse(response?.data)
     if (envelope.success) {
+      // The backend's own canonical `code` is authoritative: it is preserved
+      // verbatim (no status-based rewriting), so consumers key behavior off
+      // the contract code the backend actually sent.
       return new ApiError({
         status,
         code: envelope.data.code,
@@ -111,9 +115,17 @@ function createApiClient(): AxiosInstance {
   const client = axios.create({
     baseURL: apiBase(),
     timeout: env.apiTimeoutMs ?? DEFAULT_TIMEOUT_MS,
+    withCredentials: true,
     // Multipart uploads rely on the transport's own multipart Content-Type —
     // never set a default one here.
     headers: { Accept: "application/json" },
+  })
+
+  client.interceptors.request.use((config) => {
+    if (MUTATION_METHODS.has(config.method?.toLowerCase() ?? "")) {
+      config.headers.set("X-KNEXUS-CSRF", "1", true)
+    }
+    return config
   })
 
   client.interceptors.response.use(
@@ -132,6 +144,22 @@ function createApiClient(): AxiosInstance {
 
 /** Instance shared by every API service (singleton: one runtime instance). */
 export const apiClient: AxiosInstance = createApiClient()
+
+/** Scope 401 handling to requests made during the current signed-in session. */
+export function watchForUnauthorized(onUnauthorized: () => void): () => void {
+  let active = true
+  const id = apiClient.interceptors.response.use(undefined, (error: unknown) => {
+    if (active && error instanceof ApiError && error.status === HTTP_STATUS.UNAUTHORIZED) {
+      onUnauthorized()
+    }
+    throw error
+  })
+  return () => {
+    // Axios snapshots interceptors for each request, including in-flight ones.
+    active = false
+    apiClient.interceptors.response.eject(id)
+  }
+}
 
 /**
  * Build multipart FormData for the upload route: exactly one `file` field and

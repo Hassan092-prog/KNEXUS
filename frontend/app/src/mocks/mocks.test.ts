@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { documentHandlers } from "@/mocks/handlers/documents"
 import { assistantHandlers } from "@/mocks/handlers/assistant"
 import { documentListSchema, documentStatusSchema, uploadMetadataSchema } from "@/lib/api/contracts"
 import { MockApiError } from "@/lib/api/error"
 import { resetMockStore } from "@/mocks/store"
+import { createMockAuthApi } from "@/mocks/mock-server"
 
 const FILE = (name: string, size = 4096) =>
   new File([new Uint8Array(size)], name, { type: name.endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf" })
@@ -144,5 +145,35 @@ describe("assistantHandlers", () => {
     await expect(
       assistantHandlers.submitQuery({ question: "trigger the network failure companion tool" }),
     ).rejects.toMatchObject({ code: "ERR_NETWORK" })
+  })
+})
+
+describe("mock authentication", () => {
+  const credentials = {
+    organization_slug: "knexus-demo",
+    email: "employee@example.com",
+    password: "mock-password",
+  }
+
+  it("returns the login and me fixtures, then clears mock auth on logout", async () => {
+    const auth = createMockAuthApi()
+    await expect(auth.me()).rejects.toMatchObject({ status: 401, code: "UNAUTHENTICATED" })
+    const login = await auth.login(credentials)
+    await expect(auth.me()).resolves.toEqual(login.user)
+    await expect(auth.logout()).resolves.toBeUndefined()
+    await expect(auth.me()).rejects.toMatchObject({ status: 401, code: "UNAUTHENTICATED" })
+    await expect(auth.logout()).resolves.toBeUndefined()
+  })
+
+  it("rate limits the sixth attempt and accepts valid credentials after the window", async () => {
+    const auth = createMockAuthApi()
+    const now = vi.spyOn(Date, "now").mockReturnValue(0)
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(auth.login({ ...credentials, password: "wrong" }))
+        .rejects.toMatchObject({ status: 401, code: "INVALID_CREDENTIALS" })
+    }
+    await expect(auth.login(credentials)).rejects.toMatchObject({ status: 429, code: "TOO_MANY_ATTEMPTS" })
+    now.mockReturnValue(15 * 60 * 1000)
+    await expect(auth.login(credentials)).resolves.toMatchObject({ user: { email: credentials.email } })
   })
 })

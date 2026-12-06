@@ -45,9 +45,11 @@ A cross-tenant or absent document is 404; same-tenant role denial is 403 where t
 
 ## Authentication and sessions: Phase 2
 
-Choose and implement the reviewed credential/session policy before promising login. Expiry defaults in Settings do not implement tokens. A client-only logout cannot revoke a stolen valid token; immediate revocation requires persisted session/rotation or an explicit denylist decision.
-
-Reject inactive users/organizations, forged identity fields and unauthorized membership. Password hashing, token verification/claims, refresh/revocation policy, safe browser storage and abuse controls require focused tests and coordinated API/UI contracts.
+Phase 2 slice 1 implements server-side opaque sessions (`AUTH_MODE="session"`; `AUTH_MODE="demo"` preserves Phase 1 synthetic actor behavior):
+- Passwords are stored as Argon2id hashes (`users.password_hash` nullable; `null` cannot log in) via `argon2-cffi`, provisioned interactively via `python -m app.db.set_password --org-slug ... --email ...` (minimum 12 characters, never argv/env). Unknown users verify a dummy Argon2id hash to equalize timing and return identical generic `401 INVALID_CREDENTIALS`.
+- Login generates a `secrets.token_urlsafe(32)` opaque token, persists only its SHA-256 hex digest in `auth_sessions.token_hash`, and sets an `HttpOnly`, `SameSite=Lax`, `Path=/` cookie (`knexus_session`, `Max-Age = SESSION_TTL_MINUTES * 60`, `Secure = COOKIE_SECURE`). No JWTs or browser token storage are used.
+- Every request in `session` mode resolves the persisted session (`revoked_at IS NULL` and `expires_at > now`), requires both `user.is_active` and `organization.is_active`, updates `last_seen_at`, and builds `ActorContext` from the current database `user.role` (never cached). Logout sets `revoked_at` immediately and clears the cookie.
+- Abuse and CSRF controls: 5 failed logins per `(client IP, email)` per 15 minutes return `429 TOO_MANY_ATTEMPTS`; every state-changing request (`POST`/`PUT`/`PATCH`/`DELETE` except `/api/v1/auth/login`) in `session` mode requires `X-KNEXUS-CSRF: 1` (`403 CSRF_REQUIRED`) with explicit credentialed `BACKEND_CORS_ORIGINS` (wildcard `*` rejected). Caller-supplied identity fields remain rejected (`422`).
 
 ## Prompt and output threats
 

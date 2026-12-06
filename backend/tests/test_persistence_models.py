@@ -20,6 +20,7 @@ from app.core.database import Base
 from app.db.demo_seed import (
     DemoSeedConflictError,
     build_demo_records,
+    build_demo_users,
     seed_demo_identity,
 )
 from app.schemas import DocumentStatus
@@ -67,31 +68,31 @@ def _migration_check_expression(table_name, constraint_name):
 
 
 def _migration_timestamp_columns():
-    source = (REPO_ROOT / "backend/alembic/versions/0001_phase1_persistence.py").read_text()
-    tree = ast.parse(source)
     result = {}
-    for call in ast.walk(tree):
-        if not isinstance(call, ast.Call) or _attribute_name(call.func) != "op.create_table":
-            continue
-        table_name = ast.literal_eval(call.args[0])
-        for column_call in call.args[1:]:
-            if not isinstance(column_call, ast.Call):
+    for path in sorted((REPO_ROOT / "backend/alembic/versions").glob("*.py")):
+        tree = ast.parse(path.read_text())
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call) or _attribute_name(call.func) != "op.create_table":
                 continue
-            if _attribute_name(column_call.func) != "sa.Column":
-                continue
-            column_name = ast.literal_eval(column_call.args[0])
-            date_type = next(
-                (node for node in ast.walk(column_call)
-                 if isinstance(node, ast.Call)
-                 and _attribute_name(node.func) == "sa.DateTime"),
-                None,
-            )
-            if date_type is not None:
-                timezone = next(
-                    (kw.value for kw in date_type.keywords if kw.arg == "timezone"),
-                    ast.Constant(value=False),
+            table_name = ast.literal_eval(call.args[0])
+            for column_call in call.args[1:]:
+                if not isinstance(column_call, ast.Call):
+                    continue
+                if _attribute_name(column_call.func) != "sa.Column":
+                    continue
+                column_name = ast.literal_eval(column_call.args[0])
+                date_type = next(
+                    (node for node in ast.walk(column_call)
+                     if isinstance(node, ast.Call)
+                     and _attribute_name(node.func) == "sa.DateTime"),
+                    None,
                 )
-                result[(table_name, column_name)] = ast.literal_eval(timezone)
+                if date_type is not None:
+                    timezone = next(
+                        (kw.value for kw in date_type.keywords if kw.arg == "timezone"),
+                        ast.Constant(value=False),
+                    )
+                    result[(table_name, column_name)] = ast.literal_eval(timezone)
     return result
 
 
@@ -99,11 +100,23 @@ def test_all_phase_one_tables_are_registered_on_application_metadata():
     assert set(Base.metadata.tables) == {
         "organizations",
         "users",
+        "auth_sessions",
         "documents",
         "document_chunks",
         "embeddings",
         "ingestion_jobs",
     }
+
+
+def test_auth_session_schema_has_composite_user_fk_and_nullable_password_hash():
+    from app.models import AuthSession
+
+    assert User.__table__.c.password_hash.nullable is True
+    session_user_fk = _foreign_key(AuthSession.__table__, "fk_auth_sessions_user_same_org")
+    assert [el.parent.name for el in session_user_fk.elements] == ["org_id", "user_id"]
+    assert [el.target_fullname for el in session_user_fk.elements] == ["users.org_id", "users.id"]
+    index_names = {idx.name for idx in AuthSession.__table__.indexes}
+    assert "ix_auth_sessions_token_hash" in index_names
 
 
 def test_orm_timestamp_types_match_timezone_aware_migration_columns():
@@ -374,18 +387,44 @@ class MemorySession:
         pass
 
 
+def test_build_demo_users_defines_three_synthetic_login_accounts():
+    organization, _ = build_demo_records()
+    users = build_demo_users()
+
+    assert len(users) == 3
+    assert [(u.email, u.full_name, u.role) for u in users] == [
+        ("demo@knexus.invalid", "KNEXUS Demo User", "orgadmin"),
+        ("employee@knexus.invalid", "KNEXUS Demo Employee", "employee"),
+        ("manager@knexus.invalid", "KNEXUS Demo Manager", "manager"),
+    ]
+    assert len({u.id for u in users}) == 3
+    for u in users:
+        assert u.org_id == organization.id
+        assert u.is_demo is True
+        assert u.is_active is True
+        assert u.password_hash is None
+
+
 @pytest.mark.asyncio
 async def test_demo_seed_is_idempotent_and_leaves_transaction_to_caller():
     session = MemorySession()
 
     first = await seed_demo_identity(session)
+    count_after_first = len(session.rows)
     second = await seed_demo_identity(session)
 
     assert first == second
-    assert len(session.rows) == 2
+    assert count_after_first == 4
+    assert len(session.rows) == 4
     assert (Organization, first.org_id) in session.rows
-    assert (User, first.user_id) in session.rows
-    assert session.rows[(User, first.user_id)].role == "orgadmin"
+    seeded_users = [row for (model, _), row in session.rows.items() if model is User]
+    assert len(seeded_users) == 3
+    assert {(u.email, u.role) for u in seeded_users} == {
+        ("demo@knexus.invalid", "orgadmin"),
+        ("employee@knexus.invalid", "employee"),
+        ("manager@knexus.invalid", "manager"),
+    }
+    assert all(u.org_id == first.org_id and u.password_hash is None for u in seeded_users)
 
 
 @pytest.mark.asyncio
@@ -425,8 +464,20 @@ async def test_demo_seed_rejects_inactive_user_without_reactivating_it():
         await seed_demo_identity(session)
     assert user.is_active is False
 
+
+@pytest.mark.asyncio
+async def test_demo_seed_rejects_conflicting_additional_demo_user():
+    session = MemorySession()
+    await seed_demo_identity(session)
+    employee = build_demo_users()[1]
+    session.rows[(User, employee.id)].role = "manager"
+
+    with pytest.raises(DemoSeedConflictError, match="user ID"):
+        await seed_demo_identity(session)
+
+
 def test_demo_seed_main_module_execution_is_idempotent(monkeypatch):
-    """Running python -m app.db.demo_seed twice leaves exactly one demo org and one demo user."""
+    """Running python -m app.db.demo_seed twice leaves one demo org and three demo users."""
     import runpy
     from app.core.demo_identity import build_demo_actor
 
@@ -452,6 +503,6 @@ def test_demo_seed_main_module_execution_is_idempotent(monkeypatch):
     org_rows = [k for k in session.rows if k[0] is Organization]
     user_rows = [k for k in session.rows if k[0] is User]
     assert len(org_rows) == 1
-    assert len(user_rows) == 1
+    assert len(user_rows) == 3
     assert (Organization, actor.org_id) in session.rows
     assert (User, actor.user_id) in session.rows

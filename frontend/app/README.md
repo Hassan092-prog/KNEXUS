@@ -32,8 +32,13 @@ Copy `.env.example` to `.env.local` and set:
 |---|---|
 | `VITE_API_BASE_URL` | KNEXUS backend origin (no trailing slash). |
 | `VITE_API_TIMEOUT_MS` | Optional Axios timeout override (default 30000). |
+| `VITE_AUTH_MODE` | `demo` (default) opens the workspace directly. `session` requires sign-in and uses the backend's HttpOnly session cookie in live mode. |
 | `VITE_DATA_MODE` | `mock` (default in tests) uses local JSON fixtures under\n| `src/mocks/data/` served by `src/mocks/` with no network access; `live` queries\n| the configured backend. The active mode is always shown in the sidebar; there\n| is no silent mock fallback after a live failure. |
 | `VITE_MOCK_DELAY_MS` | Optional artificial delay for mock responses (default 150; 0 disables). |
+
+For live sign-in, set `VITE_AUTH_MODE=session` and `VITE_DATA_MODE=live` with a backend running `AUTH_MODE=session`. Use the same hostname for both frontend and backend, such as `localhost`.
+
+For fixture-based sign-in, set `VITE_AUTH_MODE=session` and `VITE_DATA_MODE=mock`. Use organization `knexus-demo`, email `employee@example.com`, and password `mock-password`.
 
 ## Stack notes
 

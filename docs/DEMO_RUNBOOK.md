@@ -1,14 +1,42 @@
-# KNEXUS Phase 1 Demo Runbook
+# KNEXUS Demo Runbook
 
 > [!NOTE]
 > Switching `EMBEDDING_PROVIDER` requires a fresh demo database or re-ingesting all documents, because vectors are tagged by embedding model name and revision in `document_chunks`. Chunks produced by other models are never scored or mixed into similarity rankings.
 
 > [!IMPORTANT]
-> The backend port is configurable. The demo default on this server is **8002** (to avoid collisions with other host services on 8000). Set `VITE_API_BASE_URL=http://localhost:8002` for the frontend to match.
+> The backend listens on `127.0.0.1:8002` and the frontend on `127.0.0.1:5174`. Public access via `deploy/nginx/knexus.alphalabs.nurexia.co.conf` waits on a tunnel; today access is via SSH tunnel.
 
 ---
 
-## Part 1: Local Test Mode (Verified)
+## Run with Docker (current)
+
+Start the Docker Compose project `knexus` (`knexus-postgres`, `knexus-backend` on `127.0.0.1:8002`, `knexus-frontend` on `127.0.0.1:5174`, currently running in `AUTH_MODE=demo` with Google `gemini-embedding-001` and Groq `openai/gpt-oss-120b` using `GENERATION_REASONING_EFFORT=low` and `GENERATION_MAX_TOKENS=1024`):
+
+```bash
+docker compose up -d
+```
+
+Verify backend health:
+
+```bash
+curl -s http://127.0.0.1:8002/api/v1/health
+```
+
+Open an SSH tunnel from your workstation to reach the UI and API locally (`http://localhost:5174`):
+
+```bash
+ssh -N -L 5174:127.0.0.1:5174 -L 8002:127.0.0.1:8002 hassan@192.168.1.21
+```
+
+Run the demo evaluation suite in a read-only throwaway container against the running backend:
+
+```bash
+docker run --rm --network host --read-only --tmpfs /tmp -v "$PWD:/repo:ro" -w /repo knexus-backend:local python backend/scripts/run_demo.py --base-url http://127.0.0.1:8002 --actor-role manager --output /tmp/demo.jsonl
+```
+
+---
+
+## Legacy (pre-Docker): Part 1 - Local Test Mode (Verified)
 
 > [!NOTE]
 > **Status: VERIFIED**. Executed and verified live on server environment (2026-11-07).
@@ -134,7 +162,7 @@ python backend/scripts/run_demo.py --base-url http://localhost:8002 --actor-role
 
 ---
 
-## Part 2: Live Demo Mode (Hosted Providers)
+## Legacy (pre-Docker): Part 2 - Live Demo Mode (Hosted Providers)
 
 > [!NOTE]
 > **Status: Verified 2026-11-14 (server rehearsal: 12/12 demo questions, browser UI, upload of a 45-page PDF)**.

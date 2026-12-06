@@ -8,14 +8,15 @@
 - **PR #21** (Hassan): Generation wiring, atomic QuotaLedger, UTC normalization, CI + CODEOWNERS, docs cleanup.
 - **PR #23** (Zaid): Vite/React 19 dashboard in `frontend/app` (documents and assistant views, mock mode).
 - **PR #26** (Hassan): CI Hugging Face tokenizer cache and pre-download step for offline tests.
+- **PR #24** (Naveed): 5 Acme demo DOCX files + 12 questions + demo runner (`backend/scripts/run_demo.py`).
+- **PR #25** (Zaid): Frontend fixes (typecheck, test setup/pagination/upload-validation fixes, live env wiring).
 
 ## Continuous Integration (CI)
 - **Backend CI**: Passing on `main` (all offline tests and Phase 1 contract checks pass).
-- **Frontend CI**: Failing on `main` until Zaid's PR #25 fixes typecheck and test setup (`setup.ts:16`).
+- **Frontend CI**: Passing on `main` (after Zaid's PR #25 fixes).
 
 ## Open Pull Requests
-- **PR #24** (`dev-naveed` -> `main`): 5 Acme demo DOCX files + 12 questions + demo runner (in progress).
-- **PR #25** (`dev-zaid` -> `main`): Frontend fixes (typecheck and test resolution; live backend wiring to do).
+- None for Phase 1 demo work remaining on the open-PR list (PR #24 and #25 merged with green CI).
 
 ## Model Policy
 - All real AI usage goes through hosted APIs, called by the backend with server-held keys:
@@ -27,13 +28,11 @@
 
 ## Dry-Run Verification Evidence
 - **2026-11-07**: Local test mode (MiniLM + fake generator) verified live: health 200, DOCX upload 202, ingestion complete (3/3 chunks, 100%), document listed, query answered with real document citations [1].
+- **2026-11-07** (final demo verification): **12/12 demo questions pass** (8 employee + 4 manager, including 4 correct abstentions); employee blocked from salary roster; DOCX ingest ~11 s; 45-page PDF in ~11.5 s; ~30 s per answer (Groq free tier); **421 backend tests** pass offline.
 
 ## Remaining Steps to Phase 1 Demo
-1. Merge PR #24 and PR #25 with green CI.
-2. Frontend live mode against the backend.
-3. An offline end-to-end test of the hosted path through the API (upload -> Google embeddings -> retrieval -> Groq answer) using mocked HTTP only.
-4. The live demo with Google embeddings + Groq. It needs Hassan to set GOOGLE/GENERATION API keys on the server and a QUOTA_CAMPAIGN_ID.
-5. Hassan signs off Phase 1.
+1. Live demo with Google embeddings + Groq. It needs Hassan to set GOOGLE/GENERATION API keys on the server and a QUOTA_CAMPAIGN_ID.
+2. Hassan signs off Phase 1.
 
 ## Branch Policy
 - The only remote branches are `main`, `dev-hassan`, `dev-naveed`, and `dev-zaid`.

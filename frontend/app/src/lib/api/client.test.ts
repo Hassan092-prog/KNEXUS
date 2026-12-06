@@ -1,6 +1,9 @@
+import type { AxiosAdapter } from "axios"
 import { describe, expect, it } from "vitest"
 
-import { apiBase, buildUploadFormData } from "@/lib/api/client"
+import { documentLiveApi } from "@/features/documents/services/document.live.api"
+import { apiBase, apiClient, buildUploadFormData } from "@/lib/api/client"
+import uploadAccepted from "@/mocks/data/upload-accepted.json"
 
 /**
  * Request-construction tests for the shared Axios client: the `/api/v1`
@@ -41,6 +44,37 @@ describe("buildUploadFormData", () => {
     const form = buildUploadFormData(FILE, { allowed_roles: ["employee", "orgadmin", "superadmin"] })
     for (const forbidden of ["org_id", "user_id", "role", "effective_roles", "actor"]) {
       expect(form.get(forbidden)).toBeNull()
+    }
+  })
+})
+
+describe("Axios credential and CSRF options", () => {
+  it.each(["POST", "PUT", "PATCH", "DELETE", "GET"])(
+    "sends browser credentials and applies the mutation header for %s",
+    async (method) => {
+      const adapter: AxiosAdapter = async (config) => {
+        expect(config.withCredentials).toBe(true)
+        expect(config.headers.get("X-KNEXUS-CSRF")).toBe(method === "GET" ? undefined : "1")
+        return { status: 200, statusText: "OK", data: {}, headers: {}, config }
+      }
+
+      await apiClient.request({ method, url: "/documents", adapter })
+    },
+  )
+
+  it("sends the CSRF header on a multipart upload", async () => {
+    const previousAdapter = apiClient.defaults.adapter
+    apiClient.defaults.adapter = async (config) => {
+      expect(config.url).toBe("/documents/upload")
+      expect(config.headers.get("X-KNEXUS-CSRF")).toBe("1")
+      expect(config.data).toBeInstanceOf(FormData)
+      return { status: 202, statusText: "Accepted", data: uploadAccepted, headers: {}, config }
+    }
+
+    try {
+      await documentLiveApi.uploadDocument(FILE, { allowed_roles: ["employee"] })
+    } finally {
+      apiClient.defaults.adapter = previousAdapter
     }
   })
 })

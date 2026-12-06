@@ -1,10 +1,8 @@
 import { z } from "zod"
 
 /**
- * Zod contracts mirroring `contracts/phase1/models.py` — the canonical Phase 1
- * source of truth. Field names, nullability, enums, bounds and cross-field
- * invariants match the backend exactly; strict objects reject unknown fields
- * just like `extra="forbid"`.
+ * Zod contracts for the Phase 1 APIs and Phase 2 session authentication.
+ * Strict objects reject unknown fields like the backend's `extra="forbid"`.
  *
  * Every live response and every mock fixture / handler output is parsed with
  * these schemas at the API boundary. Types consumed by feature code are
@@ -21,6 +19,7 @@ export const HTTP_STATUS = {
   CONFLICT: 409,
   TOO_LARGE: 413,
   VALIDATION: 422,
+  TOO_MANY_REQUESTS: 429,
   INVALID_CITATIONS: 502,
   PROVIDER_UNAVAILABLE: 503,
   TIMEOUT: 504,
@@ -57,8 +56,27 @@ export const API_ERROR_CODES = [
   "PROVIDER_UNAVAILABLE",
   "INVALID_CITATIONS",
   "INTERNAL_ERROR",
+  "INVALID_CREDENTIALS",
+  "TOO_MANY_ATTEMPTS",
+  "UNAUTHENTICATED",
+  "CSRF_REQUIRED",
 ] as const
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
+
+export const authUserSchema = z.strictObject({
+  id: z.uuid(),
+  email: z.string(),
+  full_name: z.string(),
+  role: roleSchema,
+  effective_roles: z.array(roleSchema),
+})
+export type AuthUser = z.infer<typeof authUserSchema>
+
+export const loginResponseSchema = z.strictObject({
+  user: authUserSchema,
+  expires_at: z.iso.datetime({ offset: true }),
+})
+export type LoginResponse = z.infer<typeof loginResponseSchema>
 
 /* --------------------------- echoed request models --------------------------- */
 

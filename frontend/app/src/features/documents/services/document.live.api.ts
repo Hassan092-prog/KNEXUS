@@ -5,9 +5,7 @@ import {
   documentStatusSchema,
   uploadAcceptedSchema,
 } from "@/lib/api/contracts"
-import { ApiError } from "@/lib/api/error"
-
-import type { z } from "zod"
+import { parseOrThrow } from "@/lib/api/parse-response"
 
 import type { UploadTransferOptions } from "@/features/documents/services/document.api"
 import type {
@@ -19,32 +17,7 @@ import type {
   UploadMetadataInput,
 } from "@/features/documents/types/document.types"
 
-/**
- * Live implementation of the DocumentApi against the real KNEXUS routes
- * (`GET /documents`, `GET /documents/{id}`, `GET /documents/{id}/status`,
- * `POST /documents/upload`). Every response body is validated against the
- * canonical contract schema before it reaches the UI; a contract violation is
- * a hard error, never silently coerced.
- */
-
-/**
- * Asserts a live response against its canonical contract schema. Returns the
- * typed payload, or throws an `ApiError` that keeps the HTTP status and shows
- * a safe message (schema internals stay in the console for debugging).
- */
-export function parseOrThrow<T>(schema: z.ZodType<T>, data: unknown): T {
-  const result = schema.safeParse(data)
-  if (result.success) {
-    return result.data
-  }
-  if (import.meta.env.DEV) {
-    console.error("[knexus] response failed contract validation", result.error.issues)
-  }
-  throw new ApiError({
-    detail: "The backend sent an unexpected response. It may be running an incompatible version.",
-  })
-}
-
+/** Live document operations with contract validation at the API boundary. */
 export const documentLiveApi = {
   async listDocuments(params: DocumentListParams = {}): Promise<DocumentListResponse> {
     const response = await apiClient.get("/documents", {

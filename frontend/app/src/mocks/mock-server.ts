@@ -1,5 +1,6 @@
 import type { DocumentApi, UploadTransferOptions } from "@/features/documents/services/document.api"
 import type { AssistantApi } from "@/features/assistant/services/assistant.api"
+import type { AuthApi } from "@/features/auth/services/auth.api"
 import type {
   DocumentDetail,
   DocumentListParams,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/api/contracts"
 import { documentHandlers } from "@/mocks/handlers/documents"
 import { assistantHandlers } from "@/mocks/handlers/assistant"
+import { createAuthHandlers } from "@/mocks/handlers/auth"
 
 /**
  * Central mock adapter/dispatcher.
@@ -80,6 +82,17 @@ export function createMockAssistantApi(): AssistantApi {
   return {
     async submitQuery(payload: QueryRequest): Promise<QueryResponse> {
       return validateQuery(await assistantHandlers.submitQuery(payload))
+    },
+  }
+}
+
+export function createMockAuthApi(): AuthApi {
+  const handlers = createAuthHandlers()
+  return {
+    login: handlers.login,
+    me: handlers.me,
+    async logout() {
+      await handlers.logout()
     },
   }
 }

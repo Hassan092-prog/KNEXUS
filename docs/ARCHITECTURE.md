@@ -42,6 +42,8 @@ flowchart LR
 
 Upload must commit document/job before returning accepted status. Retrieval checks the server-resolved actor, tenant, effective roles, current parent permissions, completion/deletion, and active embedding model/revision before supplying evidence. Empty/weak evidence abstains before inference.
 
+Generation receives no authority over identity, database access or tools. It returns a canonical result or typed failure. The API builds public citations from retrieved metadata and returns a non-streaming response. See [Phase 1 contract](PHASE_1_CONTRACT.md); diagrams do not register endpoints.
+
 ## Persistence boundary
 
 The [database document](DATABASE_SCHEMA.md) maps actual tables and constraints. Composite tenant foreign keys enforce consistent parent relationships across tenants. The HNSW index uses cosine distance over 384-dimensional vectors. Models and migrations are authoritative.
@@ -57,4 +59,4 @@ All containers run non-root with `cap_drop: ALL` and healthchecks. Daily backups
 
 ## Later architecture
 
-Append-only audit logging and one governed typed sandbox action remain Phase 2 work. An action will require server policy, an immutable reviewed envelope, authorized approval, expiry/replay/concurrency protection, execution-time recheck, idempotency, and outcome verification.
+Append-only audit logging and one governed typed sandbox action remain Phase 2 work. An action will require server policy, an immutable reviewed envelope, authorized approval, expiry/replay/concurrency protection, execution-time recheck, idempotency, and outcome verification. The LLM only proposes.

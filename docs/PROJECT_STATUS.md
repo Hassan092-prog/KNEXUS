@@ -30,6 +30,10 @@
 - **PR #40** (Zaid): Frontend login and logout flows with `VITE_AUTH_MODE=demo|session` (6 Dec).
 - **PR #41** (Hassan): Docker Compose deployment, hardening, backups, nginx config, and Groq 4xx/reasoning fixes (6 Dec).
 
+## Continuous Integration (CI)
+- **Backend CI**: Passing on `main` (all offline tests, persistence, and Phase 1 contract checks pass).
+- **Frontend CI**: Passing on `main` (typecheck, lint, and contract tests pass).
+
 ## Deployment
 - **Docker Compose project `knexus`** (PR #41, 6 Dec) on the home server:
   - `knexus-postgres`: `pgvector/pgvector:0.8.7-pg16-bookworm`, internal network only, no published port.
@@ -52,6 +56,15 @@
   - Upload of a DOCX was ingested in ~11 s and answered with a correct citation.
   - `421` offline backend tests pass.
 
+### Earlier verification
+- **2026-11-07**: Local test mode (MiniLM + fake generator) verified live.
+- **2026-11-14**: Full hosted provider rehearsal on server (`192.168.1.92`):
+  - 12/12 demo question evaluation suite passed in live mode (Google `gemini-embedding-001` + Groq `openai/gpt-oss-120b`).
+  - Browser UI verified live end-to-end (`http://192.168.1.92:5174`).
+  - Ingested 45-page real text PDF in 11.5s using `TOKEN_COUNT_BYTE_BOUND_SKIP=true` (47 chunks).
+  - Clean demo database `knexus_demo` created, seeded, and verified with all 5 demo documents in `complete` status.
+- **2026-11-26**: Server rebuilt after reboot (permanent worktree); Hassan's browser test passed: upload, cited answers, abstention, scanned-PDF rejection.
+
 ## Known limits
 - No OCR: scanned/image PDFs are rejected at upload.
 - ~30 s pacing between answers on the Groq free tier.
@@ -62,3 +75,7 @@
 2. Implement append-only audit log.
 3. Implement governed sandbox action.
 4. Go live via `deploy/nginx/knexus.alphalabs.nurexia.co.conf` when the tunnel is ready.
+
+## Branch Policy
+- The only remote branches are `main`, `dev-hassan`, `dev-naveed`, and `dev-zaid`.
+- Members open PRs from their own branch; only Hassan merges into `main` and teammate branches.

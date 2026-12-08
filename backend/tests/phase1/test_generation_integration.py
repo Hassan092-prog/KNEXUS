@@ -41,6 +41,18 @@ from app.services.generation.hosted_provider import drain_cleanup_tasks, hosted_
 
 
 class MockSession:
+    def add(self, row):
+        return None
+
+    async def flush(self):
+        return None
+
+    async def commit(self):
+        return None
+
+    async def rollback(self):
+        return None
+
     async def execute(self, *args, **kwargs):
         class EmptyRes:
             def scalars(self):

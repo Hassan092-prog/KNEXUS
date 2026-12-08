@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import reject_caller_supplied_identity
@@ -29,6 +29,7 @@ from app.core.database import get_db
 from app.core.demo_identity import expand_effective_roles
 from app.models import AuthSession, Organization, User
 from app.schemas import Role
+from app.services import audit
 
 router = APIRouter()
 
@@ -78,13 +79,28 @@ async def login(
     reject_caller_supplied_identity(request)
     client_ip = client_ip_from_request(request)
     normalized_email = payload.email.lower()
-    login_rate_limiter.check_allowed(client_ip, normalized_email)
 
     org = (
         await db.execute(
             select(Organization).where(Organization.slug == payload.organization_slug)
         )
     ).scalar_one_or_none()
+
+    try:
+        login_rate_limiter.check_allowed(client_ip, normalized_email)
+    except APIProblem:
+        if org is not None:
+            await audit.record(
+                db,
+                org_id=org.id,
+                actor=None,
+                actor_email=normalized_email,
+                action="auth.login.failure",
+                ip=client_ip,
+                details={"reason": "rate_limited"},
+            )
+            await db.commit()
+        raise
 
     user: User | None = None
     if org is not None:
@@ -113,6 +129,19 @@ async def login(
         or not password_ok
     ):
         login_rate_limiter.record_failure(client_ip, normalized_email)
+        if org is not None:
+            await audit.record(
+                db,
+                org_id=org.id,
+                actor=None,
+                actor_email=normalized_email,
+                action="auth.login.failure",
+                target_type="user" if user is not None else None,
+                target_id=user.id if user is not None else None,
+                ip=client_ip,
+                details={"reason": "invalid_credentials"},
+            )
+            await db.commit()
         raise APIProblem(
             401,
             "INVALID_CREDENTIALS",
@@ -134,6 +163,17 @@ async def login(
         revoked_at=None,
     )
     db.add(auth_session)
+    await db.flush()
+    await audit.record(
+        db,
+        org_id=org.id,
+        actor=user,
+        action="auth.login.success",
+        target_type="auth_session",
+        target_id=auth_session.id,
+        ip=client_ip,
+        details={"role": user.role},
+    )
     await db.commit()
 
     set_session_cookie(response, raw_token)
@@ -150,15 +190,43 @@ async def logout(
     if raw_token:
         now = datetime.now(timezone.utc)
         token_hash = hash_session_token(raw_token)
-        await db.execute(
-            update(AuthSession)
-            .where(
-                AuthSession.token_hash == token_hash,
-                AuthSession.revoked_at.is_(None),
+        row = (
+            await db.execute(
+                select(AuthSession, User, Organization)
+                .join(
+                    User,
+                    and_(
+                        AuthSession.org_id == User.org_id,
+                        AuthSession.user_id == User.id,
+                    ),
+                )
+                .join(Organization, Organization.id == User.org_id)
+                .where(AuthSession.token_hash == token_hash)
+                .execution_options(populate_existing=True)
             )
-            .values(revoked_at=now)
-        )
-        await db.commit()
+        ).first()
+        if row is not None:
+            auth_session, user, _org = row
+            if auth_session.revoked_at is None:
+                await db.execute(
+                    update(AuthSession)
+                    .where(
+                        AuthSession.token_hash == token_hash,
+                        AuthSession.revoked_at.is_(None),
+                    )
+                    .values(revoked_at=now)
+                )
+                await audit.record(
+                    db,
+                    org_id=auth_session.org_id,
+                    actor=user,
+                    action="auth.logout",
+                    target_type="auth_session",
+                    target_id=auth_session.id,
+                    ip=client_ip_from_request(request),
+                    details={},
+                )
+                await db.commit()
 
     response = Response(status_code=204)
     clear_session_cookie(response)

@@ -4,7 +4,7 @@ from __future__ import annotations
 from time import perf_counter
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import (
@@ -13,7 +13,9 @@ from app.api.dependencies import (
     get_retrieval_service,
 )
 from app.api.errors import APIProblem
+from app.core.auth import client_ip_from_request
 from app.core.database import get_db
+from app.services import audit
 from app.core.generation import GenerationService, run_generation
 from app.schemas import (
     ActorContext,
@@ -50,9 +52,43 @@ def _model_name(service: GenerationService) -> str:
     return str(getattr(service, "model", "configured-provider"))
 
 
+async def _record_query_audit(
+    session: AsyncSession,
+    *,
+    actor: ActorContext,
+    request: Request,
+    query_session_id,
+    question: str,
+    top_k: int,
+    abstained: bool,
+    cited_document_ids: list[str],
+    retrieval_ms: float,
+    generation_ms: float,
+) -> None:
+    await audit.record(
+        session,
+        org_id=actor.org_id,
+        actor=actor,
+        action="query.ask",
+        target_type="query",
+        target_id=query_session_id,
+        ip=client_ip_from_request(request),
+        details={
+            "question": question,
+            "top_k": top_k,
+            "abstained": abstained,
+            "cited_document_ids": cited_document_ids,
+            "retrieval_ms": round(retrieval_ms, 3),
+            "generation_ms": round(generation_ms, 3),
+        },
+    )
+    await session.commit()
+
+
 @router.post("/query", response_model=QueryResponse, summary="Query permitted document evidence")
 async def query_documents(
     payload: QueryRequest,
+    request: Request,
     session: AsyncSession = Depends(get_db),
     actor: ActorContext = Depends(get_current_actor),
     retrieval: RetrievalService = Depends(get_retrieval_service),
@@ -83,12 +119,25 @@ async def query_documents(
         )
     retrieval_ms = (perf_counter() - retrieval_started) * 1000
     if not evidence:
+        query_session_id = uuid4()
+        await _record_query_audit(
+            session,
+            actor=actor,
+            request=request,
+            query_session_id=query_session_id,
+            question=payload.question,
+            top_k=payload.top_k,
+            abstained=True,
+            cited_document_ids=[],
+            retrieval_ms=retrieval_ms,
+            generation_ms=0.0,
+        )
         return QueryResponse(
             answer=None,
             citations=[],
             abstained=True,
             abstention_reason="No sufficiently relevant accessible evidence was found.",
-            session_id=uuid4(),
+            session_id=query_session_id,
             meta=QueryMeta(
                 retrieval_time_ms=retrieval_ms,
                 generation_time_ms=0.0,
@@ -144,12 +193,26 @@ async def query_documents(
         )
         for identifier in result.cited_ids
     ]
+    query_session_id = uuid4()
+    cited_document_ids = list(dict.fromkeys(str(c.document_id) for c in citations))
+    await _record_query_audit(
+        session,
+        actor=actor,
+        request=request,
+        query_session_id=query_session_id,
+        question=payload.question,
+        top_k=payload.top_k,
+        abstained=result.abstained,
+        cited_document_ids=cited_document_ids,
+        retrieval_ms=retrieval_ms,
+        generation_ms=generation_ms,
+    )
     return QueryResponse(
         answer=result.answer,
         citations=citations,
         abstained=result.abstained,
         abstention_reason=result.abstention_reason,
-        session_id=uuid4(),
+        session_id=query_session_id,
         meta=QueryMeta(
             retrieval_time_ms=retrieval_ms,
             generation_time_ms=generation_ms,

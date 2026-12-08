@@ -185,6 +185,7 @@ async def test_postgres_audit_end_to_end_events_rbac_isolation_and_pagination(
     pw = "pg-audit-secret-password-123"
     bad_pw = "pg-audit-wrong-password-999"
 
+    emp1_id = uuid4()
     emp_email = f"emp-{suffix}@org1.invalid"
     mgr_email = f"mgr-{suffix}@org1.invalid"
     admin1_email = f"admin1-{suffix}@org1.invalid"
@@ -198,7 +199,7 @@ async def test_postgres_audit_end_to_end_events_rbac_isolation_and_pagination(
         ])
         await s.flush()
         s.add_all([
-            User(id=uuid4(), org_id=org1_id, email=emp_email, full_name="Emp", role="employee", is_active=True),
+            User(id=emp1_id, org_id=org1_id, email=emp_email, full_name="Emp", role="employee", is_active=True),
             User(id=uuid4(), org_id=org1_id, email=mgr_email, full_name="Mgr", role="manager", is_active=True),
             User(id=uuid4(), org_id=org1_id, email=admin1_email, full_name="Admin1", role="orgadmin", is_active=True),
             User(id=uuid4(), org_id=org1_id, email=super1_email, full_name="Super1", role="superadmin", is_active=True),
@@ -328,6 +329,18 @@ async def test_postgres_audit_end_to_end_events_rbac_isolation_and_pagination(
                     break
 
             assert len(all_org1) >= 12
+            emp_failures = [
+                item for item in all_org1
+                if item["action"] == "auth.login.failure" and item["actor_email"] == emp_email
+            ]
+            assert len(emp_failures) == 1
+            assert emp_failures[0]["actor_user_id"] is None
+            assert emp_failures[0]["actor_email"] == emp_email
+            assert emp_failures[0]["target_type"] == "user"
+            assert emp_failures[0]["target_id"] == str(emp1_id)
+            assert emp_failures[0]["details"] == {"reason": "invalid_credentials"}
+            assert bad_pw not in json.dumps(emp_failures[0])
+            assert pw not in json.dumps(emp_failures[0])
             q_filtered = (await client.get("/api/v1/audit", params={"action": "query.ask"})).json()
             assert len(q_filtered["items"]) == 2
             assert {item["details"]["abstained"] for item in q_filtered["items"]} == {False, True}

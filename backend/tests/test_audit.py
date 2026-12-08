@@ -489,11 +489,24 @@ def test_auth_upload_and_query_events_recorded_without_secrets(monkeypatch, tmp_
         assert actions.count("query.ask") == 3
         assert "auth.logout" in actions
 
+        wrong_pw_events = [
+            e for e in db.audit_events
+            if e.action == "auth.login.failure" and e.actor_email == emp1.email
+        ]
+        assert len(wrong_pw_events) == 1
+        assert wrong_pw_events[0].actor_user_id is None
+        assert wrong_pw_events[0].actor_email == emp1.email
+        assert wrong_pw_events[0].target_type == "user"
+        assert wrong_pw_events[0].target_id == emp1.id
+        assert wrong_pw_events[0].details == {"reason": "invalid_credentials"}
+        assert bad_pw not in json.dumps(wrong_pw_events[0].details)
+
         rate_limited_events = [
             e for e in db.audit_events
             if e.action == "auth.login.failure" and e.details.get("reason") == "rate_limited"
         ]
         assert len(rate_limited_events) == 1
+        assert rate_limited_events[0].actor_user_id is None
         assert rate_limited_events[0].actor_email == "brute@org1.invalid"
         assert rate_limited_events[0].org_id == org1.id
 

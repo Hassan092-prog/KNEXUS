@@ -133,7 +133,7 @@ async def login(
             await audit.record(
                 db,
                 org_id=org.id,
-                actor=user,
+                actor=None,
                 actor_email=normalized_email,
                 action="auth.login.failure",
                 target_type="user" if user is not None else None,

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_actor
 from app.api.errors import APIProblem
+from app.core.auth import client_ip_from_request
 from app.core.config import settings
 from app.core.database import get_db
 from app.models import Document, IngestionJob
@@ -29,6 +30,7 @@ from app.schemas import (
     UploadAccepted,
     UploadMetadata,
 )
+from app.services import audit
 from app.services.ingestion.errors import DocumentInputError, StorageError
 from app.services.ingestion.parsing import ParsedSection, parse_uploaded_document
 from app.services.ingestion.processor import process_document
@@ -197,6 +199,21 @@ async def upload_document(
         await session.flush()
         session.add(job)
         await session.flush()
+        await audit.record(
+            session,
+            org_id=actor.org_id,
+            actor=actor,
+            action="document.upload",
+            target_type="document",
+            target_id=document_id,
+            ip=client_ip_from_request(request),
+            details={
+                "title": title_value,
+                "allowed_roles": list(metadata.allowed_roles),
+                "mime_type": file.content_type,
+                "size_bytes": len(raw),
+            },
+        )
         await session.commit()
     except Exception as exc:
         await session.rollback()

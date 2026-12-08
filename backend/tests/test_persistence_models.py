@@ -101,6 +101,7 @@ def test_all_phase_one_tables_are_registered_on_application_metadata():
         "organizations",
         "users",
         "auth_sessions",
+        "audit_events",
         "documents",
         "document_chunks",
         "embeddings",

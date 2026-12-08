@@ -88,6 +88,7 @@ services:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8002}
         VITE_API_TIMEOUT_MS: ${VITE_API_TIMEOUT_MS:-90000}
         VITE_DATA_MODE: ${VITE_DATA_MODE:-live}
+        VITE_AUTH_MODE: ${VITE_AUTH_MODE:-demo}
     image: knexus-frontend:local
     container_name: knexus-frontend
     read_only: true

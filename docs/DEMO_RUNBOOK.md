@@ -16,6 +16,8 @@ Start the Docker Compose project `knexus` (`knexus-postgres`, `knexus-backend` o
 docker compose up -d
 ```
 
+To enable session login in Docker, set `AUTH_MODE=session` and `VITE_AUTH_MODE=session` in `.env` and rebuild the frontend (`docker compose build frontend`, since `VITE_*` values are baked in at build time; defaults stay `demo`).
+
 Verify backend health:
 
 ```bash

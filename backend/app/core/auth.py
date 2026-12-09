@@ -206,7 +206,11 @@ async def resolve_session_user(
 
 
 def client_ip_from_request(request: Request) -> str:
-    """Return the client socket IP address without trusting unverified forwarding headers."""
+    """Return the client IP resolved by uvicorn's trusted proxy handling (FORWARDED_ALLOW_IPS).
+
+    Do not parse X-Forwarded-For directly in app code; uvicorn only rewrites
+    request.client.host when the peer IP matches FORWARDED_ALLOW_IPS (never "*").
+    """
     if request.client and request.client.host:
         return request.client.host
     return "unknown"

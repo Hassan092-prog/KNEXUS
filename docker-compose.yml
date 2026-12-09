@@ -65,6 +65,7 @@ services:
       DATABASE_SYNC_URL: postgresql://${POSTGRES_USER:-knexus_admin}:${POSTGRES_PASSWORD}@postgres:5432/${KNEXUS_APP_DB:-knexus_demo}
       DOCUMENT_STORAGE_ROOT: /data/storage
       QUOTA_STATE_PATH: /data/storage/quota_state.json
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     volumes:
       - /mnt/SG1T/docker-data/knexus/storage:/data/storage
     ports:

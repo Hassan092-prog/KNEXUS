@@ -18,6 +18,8 @@ docker compose up -d
 
 To enable session login in Docker, set `AUTH_MODE=session` and `VITE_AUTH_MODE=session` in `.env` and rebuild the frontend (`docker compose build frontend`, since `VITE_*` values are baked in at build time; defaults stay `demo`).
 
+When running behind host nginx, set `FORWARDED_ALLOW_IPS=172.21.0.1` (the `knexus_egress` bridge gateway IP) in `.env` for the Docker demo so uvicorn reads `X-Forwarded-For` from host nginx only. Never trust `*`.
+
 Verify backend health:
 
 ```bash

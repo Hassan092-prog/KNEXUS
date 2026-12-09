@@ -34,4 +34,4 @@ COPY backend /app/backend
 USER 1000:1000
 EXPOSE 8002
 # One worker: ingestion uses an in-process lock.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002", "--workers", "1", "--no-proxy-headers"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002", "--workers", "1"]

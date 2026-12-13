@@ -42,7 +42,7 @@ export function DocumentFiltersBar({
         type="search"
         value={filters.query}
         onChange={(event) => onChange({ query: event.target.value })}
-        placeholder="Search by title…"
+        placeholder="Search by title"
         className="h-8 w-full sm:max-w-64"
       />
 
@@ -54,11 +54,11 @@ export function DocumentFiltersBar({
           value={filters.status}
           onValueChange={(value) => onChange({ status: value as DocumentFilters["status"] })}
         >
-          <SelectTrigger id="filter-status" size="sm" className="w-32">
+          <SelectTrigger id="filter-status" className="w-28">
             <SelectValue placeholder="Status" aria-label="Filter by processing status" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All status</SelectItem>
+            <SelectItem value="all">All statuses</SelectItem>
             {STATUS_OPTIONS.map((status) => (
               <SelectItem key={status} value={status}>
                 {STATUS_LABELS[status]}
@@ -74,7 +74,7 @@ export function DocumentFiltersBar({
           value={filters.sourceType}
           onValueChange={(value) => onChange({ sourceType: value as DocumentFilters["sourceType"] })}
         >
-          <SelectTrigger id="filter-source-type" size="sm" className="w-28">
+          <SelectTrigger id="filter-source-type" className="w-28">
             <SelectValue placeholder="File type" aria-label="Filter by file type" />
           </SelectTrigger>
           <SelectContent>
@@ -91,7 +91,7 @@ export function DocumentFiltersBar({
           Filter by allowed role
         </label>
         <Select value={filters.role} onValueChange={(value) => onChange({ role: value as DocumentFilters["role"] })}>
-          <SelectTrigger id="filter-role" size="sm" className="w-32">
+          <SelectTrigger id="filter-role" className="w-28">
             <SelectValue placeholder="Role" aria-label="Filter by allowed role" />
           </SelectTrigger>
           <SelectContent>
@@ -112,7 +112,7 @@ export function DocumentFiltersBar({
           onClick={onClear}
           className="shrink-0 text-muted-foreground"
         >
-          <XIcon className="size-3.5" aria-hidden="true" />
+          <XIcon className="size-4" strokeWidth={1.5} aria-hidden="true" />
           Clear
         </Button>
       ) : null}

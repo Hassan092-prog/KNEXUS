@@ -1,10 +1,9 @@
 import { createContext } from "react"
 
-type Theme = "light" | "dark"
+export type Theme = "paper" | "light" | "dark"
 
 export interface ThemeContextType {
   theme: Theme
-  toggleTheme: () => void
   setTheme: (theme: Theme) => void
 }
 

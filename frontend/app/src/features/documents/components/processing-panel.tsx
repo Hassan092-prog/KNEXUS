@@ -18,7 +18,7 @@ export function ProcessingPanel({ status }: { status: DocumentStatusResponse }) 
   return (
     <Card className="flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold tracking-tight text-foreground">Processing</h2>
+        <h2 className="text-base font-medium text-foreground">Processing</h2>
         <StatusBadge status={status.status} />
       </div>
 
@@ -44,10 +44,10 @@ export function ProcessingPanel({ status }: { status: DocumentStatusResponse }) 
       ) : (
         <p className="text-xs text-muted-foreground">
           {status.status === "queued"
-            ? "Queued — chunk totals are not known until processing begins."
+            ? "Chunk totals will appear when processing starts"
             : status.status === "failed"
-              ? "Processing stopped with an error. Details are shown below."
-              : "Chunk totals are not yet known."}
+              ? "Processing stopped with an error"
+              : "Chunk totals are unavailable"}
         </p>
       )}
 
@@ -61,7 +61,7 @@ export function ProcessingPanel({ status }: { status: DocumentStatusResponse }) 
 
       {status.status === "failed" ? (
         <p className="text-xs text-muted-foreground">
-          Status comes from the backend ingestion record — retries are not supported in Phase 1.
+          This document can’t be retried from the workspace
         </p>
       ) : null}
     </Card>

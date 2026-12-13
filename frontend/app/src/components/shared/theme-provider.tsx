@@ -2,31 +2,28 @@
 
 import { useCallback, useEffect, useState } from "react"
 
-import { ThemeContext, type ThemeContextType } from "@/components/shared/theme-context"
+import { ThemeContext, type Theme } from "@/components/shared/theme-context"
 
-function getStoredTheme(): ThemeContextType["theme"] {
+function getStoredTheme(): Theme {
   try {
-    const stored = localStorage.getItem("knexus-theme") as ThemeContextType["theme"] | null
-    if (stored === "light" || stored === "dark") return stored
+    const stored = localStorage.getItem("knexus-theme")
+    if (stored === "paper" || stored === "light" || stored === "dark") return stored
   } catch {
-    // localStorage may be unavailable/blocked; fall back to light.
+    // Storage may be unavailable in private browsing or embedded contexts.
   }
-  return "light"
+  return "paper"
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeContextType["theme"]>(getStoredTheme)
+  const [theme, setThemeState] = useState<Theme>(getStoredTheme)
 
-  // Apply the .dark class on <html> so semantic tokens switch consistently.
   useEffect(() => {
-    if (theme === "dark") {
-      document.documentElement.classList.add("dark")
-    } else {
-      document.documentElement.classList.remove("dark")
-    }
+    const root = document.documentElement
+    root.dataset.theme = theme
+    root.classList.toggle("dark", theme === "dark")
   }, [theme])
 
-  const setTheme = useCallback((next: ThemeContextType["theme"]) => {
+  const setTheme = useCallback((next: Theme) => {
     setThemeState(next)
     try {
       localStorage.setItem("knexus-theme", next)
@@ -35,12 +32,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  const toggleTheme = useCallback(() => {
-    setTheme(theme === "light" ? "dark" : "light")
-  }, [theme, setTheme])
-
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme }}>
       {children}
     </ThemeContext.Provider>
   )

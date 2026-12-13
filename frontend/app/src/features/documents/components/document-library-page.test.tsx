@@ -38,7 +38,7 @@ describe("document library", () => {
     expect(await screen.findByText(IT_HANDBOOK)).toBeInTheDocument()
     expect(await screen.findByText(LEAVE_QUESTIONS)).toBeInTheDocument()
     expect(screen.getAllByText("Complete").length).toBeGreaterThan(0)
-    expect(screen.getAllByText("employee").length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/\bEmployee\b/, { selector: "span" }).length).toBeGreaterThan(0)
   })
 
   it("filters by search as the user types", async () => {

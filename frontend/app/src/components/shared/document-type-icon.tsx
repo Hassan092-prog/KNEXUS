@@ -18,10 +18,10 @@ export function DocumentTypeIcon({
 
   return (
     <span
-      className={cn("flex shrink-0 items-center justify-center rounded-md bg-muted p-1.5 text-muted-foreground", className)}
+      className={cn("flex shrink-0 items-center justify-center size-8 rounded-md bg-muted text-muted-foreground", className)}
       aria-hidden="true"
     >
-      <Icon className="size-3.5" />
+      <Icon className="size-4" strokeWidth={1.5} />
     </span>
   )
 }

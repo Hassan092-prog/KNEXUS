@@ -1,13 +1,14 @@
 import { FlaskConicalIcon } from "lucide-react"
 
 import { getDataMode } from "@/lib/api"
+import { cn } from "@/lib/utils"
 
 /**
  * Discloses mock/demo data mode once, above routed content. Rendered only in
  * mock mode so live sessions keep a clean workspace; the sidebar footer also
  * reports the mode persistently.
  */
-export function DataModeBanner() {
+export function DataModeBanner({ className }: { className?: string }) {
   if (getDataMode() !== "mock") {
     return null
   }
@@ -15,12 +16,12 @@ export function DataModeBanner() {
   return (
     <div
       role="status"
-      className="mb-4 flex items-center gap-2 rounded-lg border border-status-processing-background/40 bg-status-processing-background/15 px-3 py-2 text-xs text-muted-foreground"
+      className={cn("mb-4 flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground", className)}
     >
-      <FlaskConicalIcon className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="font-medium text-foreground">Demo mode</span>
+      <FlaskConicalIcon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+      <span className="shrink-0 font-medium text-foreground">Demo mode</span>
       <span className="min-w-0">
-        Responses are served from local contract fixtures; no backend requests are made.
+        Uses sample documents and responses
       </span>
     </div>
   )

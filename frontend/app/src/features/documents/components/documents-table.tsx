@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom"
 
-import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { DocumentTypeIcon } from "@/components/shared/document-type-icon"
 import { CopyIdButton } from "@/components/shared/copy-id-button"
+import { ROLE_LABELS } from "@/features/documents/document-labels"
 import { formatDate } from "@/lib/utils/format"
 import type { DocumentSummary } from "@/features/documents/types/document.types"
 
@@ -24,14 +24,14 @@ export function DocumentsTable({
   caption?: string
 }) {
   return (
-    <Table>
+    <Table className="[&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:text-xs [&_th]:text-muted-foreground">
       <TableCaption className="sr-only">{caption}</TableCaption>
-      <TableHeader>
+      <TableHeader className="bg-muted/50">
         <TableRow>
           <TableHead className="w-12">
             <span className="sr-only">File type</span>
           </TableHead>
-          <TableHead className="min-w-56">Title</TableHead>
+          <TableHead className="min-w-32">Title</TableHead>
           <TableHead className="w-28">Status</TableHead>
           <TableHead className="hidden min-w-32 sm:table-cell">Access</TableHead>
           <TableHead className="w-20 text-right">Chunks</TableHead>
@@ -43,14 +43,14 @@ export function DocumentsTable({
       </TableHeader>
       <TableBody>
         {documents.map((document) => (
-          <TableRow key={document.id} className="group">
+          <TableRow key={document.id} className="group focus-within:bg-muted/50">
             <TableCell>
               <DocumentTypeIcon sourceType={document.source_type} />
             </TableCell>
-            <TableCell>
+            <TableCell className="whitespace-normal">
               <Link
                 to={`/documents/${document.id}`}
-                className="font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                className="wrap-anywhere font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {document.title}
                 <span className="sr-only"> — open document details</span>
@@ -59,16 +59,10 @@ export function DocumentsTable({
             <TableCell>
               <StatusBadge status={document.status} />
             </TableCell>
-            <TableCell className="hidden sm:table-cell">
-              <div className="flex flex-wrap gap-1">
-                {document.allowed_roles.map((role) => (
-                  <Badge key={role} variant="secondary" className="font-normal">
-                    {role}
-                  </Badge>
-                ))}
-              </div>
+            <TableCell className="text-xs whitespace-normal text-muted-foreground">
+              <span>{document.allowed_roles.map((role) => ROLE_LABELS[role]).join(", ")}</span>
             </TableCell>
-            <TableCell className="text-right tabular-nums">{document.chunk_count}</TableCell>
+            <TableCell className="text-right text-xs tabular-nums text-muted-foreground">{document.chunk_count.toLocaleString()}</TableCell>
             <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
               {formatDate(document.created_at)}
             </TableCell>
@@ -76,7 +70,7 @@ export function DocumentsTable({
               <CopyIdButton
                 value={document.id}
                 label={`Copy document ID for ${document.title}`}
-                className="opacity-60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                className="opacity-75 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
               />
             </TableCell>
           </TableRow>

@@ -22,7 +22,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "flex h-full flex-col justify-between rounded-lg border border-border bg-card p-5",
+        "flex h-full flex-col rounded-xl border border-border bg-card p-4 xl:p-5",
         className,
       )}
     >
@@ -32,11 +32,11 @@ export function StatCard({
         </p>
         {icon ? <span className="text-muted-foreground">{icon}</span> : null}
       </div>
-      <p className="mt-3 text-2xl font-semibold tabular-nums text-foreground">
+      <div className="mt-2 text-3xl leading-none font-medium tabular-nums text-foreground">
         {value}
-      </p>
+      </div>
       {caption ? (
-        <p className="mt-2 text-xs text-muted-foreground leading-relaxed">{caption}</p>
+        <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{caption}</p>
       ) : null}
     </div>
   )

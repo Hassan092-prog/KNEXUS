@@ -75,12 +75,20 @@ describe("QueryComposer", () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
-  it("disables interaction while a query is pending", () => {
+  it("keeps the next draft editable and blocks sending while a query is pending", async () => {
+    const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<QueryComposer onSubmit={onSubmit} pending />)
+    const { rerender } = render(<QueryComposer onSubmit={onSubmit} pending />)
+    const composer = screen.getByLabelText("Question for the knowledge assistant")
 
+    await user.type(composer, "What about sick leave?{Enter}")
+    expect(composer).toHaveValue("What about sick leave?")
+    expect(onSubmit).not.toHaveBeenCalled()
     expect(screen.getByRole("button", { name: /Submit question/ })).toBeDisabled()
-    expect(screen.getByLabelText("Question for the knowledge assistant")).toBeDisabled()
+
+    rerender(<QueryComposer onSubmit={onSubmit} />)
+    await user.type(composer, "{Enter}")
+    expect(onSubmit).toHaveBeenCalledWith("What about sick leave?")
   })
 })
 

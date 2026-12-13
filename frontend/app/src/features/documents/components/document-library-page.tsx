@@ -57,7 +57,7 @@ export function DocumentLibraryPage() {
     <>
       <PageHeader
         title="Documents"
-        description="Manage documents available to your organization's knowledge base."
+        description="Search and manage the documents available to your organization"
         actions={
           <UploadDialog
             trigger={
@@ -83,7 +83,7 @@ export function DocumentLibraryPage() {
         <EmptyState
           icon={LibraryBigIcon}
           title="No documents yet"
-          description="Upload a PDF or DOCX document to make its content available for knowledge queries."
+          description="Upload a PDF or DOCX to make its content searchable"
           action={
             <UploadDialog
               open={undefined}
@@ -103,22 +103,22 @@ export function DocumentLibraryPage() {
           {isFiltered ? (
             <p className="mt-3 text-xs text-muted-foreground" role="status">
               {filteredDocuments.length === 0
-                ? "No documents match the current search."
-                : `${filteredDocuments.length} of ${(data?.scanned ?? 0).toLocaleString()} scanned documents match.`}
+                ? "No documents match the current search"
+                : `${filteredDocuments.length} of ${(data?.scanned ?? 0).toLocaleString()} scanned documents match`}
             </p>
           ) : data !== undefined && data.capped ? (
             <p className="mt-3 text-xs text-muted-foreground" role="status">
-              Showing the {data.scanned.toLocaleString()} most recent of {data.total.toLocaleString()} accessible documents.
+              Showing the {data.scanned.toLocaleString()} most recent of {data.total.toLocaleString()} accessible documents
             </p>
           ) : null}
 
-          <div className="mt-2 rounded-lg border border-border bg-card p-1 sm:p-2">
+          <div className="mt-3 space-y-3 lg:overflow-hidden lg:rounded-xl lg:border lg:border-border lg:bg-card">
             {filteredDocuments.length === 0 ? (
               <EmptyState
                 variant="surface"
                 icon={LibraryBigIcon}
                 title="No documents match your search"
-                description="Adjust the search term or clear the filters to see the full accessible library."
+                description="Try a different title or clear the filters"
                 action={
                   <Button variant="outline" size="sm" onClick={clearFilters}>
                     Clear filters
@@ -130,7 +130,7 @@ export function DocumentLibraryPage() {
                 {isLg ? (
                   <DocumentsTable documents={pageSlice} caption="Accessible documents" />
                 ) : (
-                  <div>
+                  <div className="grid gap-3">
                     {pageSlice.map((document) => (
                       <DocumentCard key={document.id} document={document} />
                     ))}
@@ -139,8 +139,8 @@ export function DocumentLibraryPage() {
                 {pageCount > 1 ? (
                   <TablePagination page={currentPage} pageCount={pageCount} onPageChange={setPage} />
                 ) : (
-                  <p className="px-2 pb-2 pt-1 text-xs text-muted-foreground">
-                    Page 1 · {filteredDocuments.length} {filteredDocuments.length === 1 ? "document" : "documents"}
+                  <p className="px-4 pb-3 text-xs tabular-nums text-muted-foreground">
+                    Page 1 · {filteredDocuments.length.toLocaleString()} {filteredDocuments.length === 1 ? "document" : "documents"}
                   </p>
                 )}
               </>
@@ -148,11 +148,10 @@ export function DocumentLibraryPage() {
           </div>
 
           <p className="mt-2 text-xs text-muted-foreground">
-            Documents visible to the server-side actor.{" "}
             <Link to="/assistant" className="text-foreground underline outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring">
               Ask the assistant
             </Link>{" "}
-            a question to search their content.
+            a question to search inside these documents
           </p>
         </>
       )}
@@ -163,12 +162,12 @@ export function DocumentLibraryPage() {
 function LibrarySkeleton() {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-8 w-32" />
         <Skeleton className="h-8 w-28" />
       </div>
-      <div className="rounded-lg border border-border bg-card p-1 sm:p-2">
+      <div className="overflow-hidden rounded-xl border border-border bg-card p-2">
         {[1, 2, 3, 4, 5, 6].map((row) => (
           <div key={row} className="flex items-center gap-4 px-3 py-3">
             <Skeleton className="size-8 rounded-md" />

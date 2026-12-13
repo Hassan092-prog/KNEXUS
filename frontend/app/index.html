@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="paper">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -8,7 +8,10 @@
     <script>
       try {
         var t = localStorage.getItem("knexus-theme");
-        if (t === "dark") document.documentElement.classList.add("dark");
+        if (t === "light" || t === "dark") {
+          document.documentElement.dataset.theme = t;
+          document.documentElement.classList.toggle("dark", t === "dark");
+        }
       } catch (e) {}
     </script>
   </head>

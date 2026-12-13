@@ -1,6 +1,7 @@
 import { useContext, useState, type FormEvent } from "react"
 import { Navigate } from "react-router-dom"
 
+import { BrandMark } from "@/components/shared/brand-mark"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -51,7 +52,8 @@ export function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
       <Card className="w-full max-w-sm">
-        <CardHeader>
+        <CardHeader className="flex items-center gap-3">
+          <BrandMark className="size-9" />
           <h1 className="text-xl font-semibold tracking-tight">Sign in to KNEXUS</h1>
         </CardHeader>
         <CardContent>

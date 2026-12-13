@@ -1,68 +1,46 @@
-import { BotIcon, UserIcon } from "lucide-react"
+import { BrandMark } from "@/components/shared/brand-mark"
 
-import { cn } from "@/lib/utils"
-
-/**
- * Message container for an assistant exchange. Two variants:
- * - `question` — the user's submitted question (muted surface).
- * - `answer` — the assistant's response. Inline `[N]` citation markers are
- *   rendered as small reference chips (they echo the returned citation IDs;
- *   the backend supplies no document links, so they are not links).
- * Citations/menus are passed in as children by the page.
- */
 export function MessageBubble({
   variant,
   content,
   children,
-  className,
 }: {
   variant: "question" | "answer"
   content: string
   children?: React.ReactNode
-  className?: string
 }) {
-  const isQuestion = variant === "question"
+  if (variant === "question") {
+    return (
+      <div className="max-w-[84%] self-end rounded-2xl rounded-br-md border border-border bg-muted px-4 py-3">
+        <p className="sr-only">Your question</p>
+        <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap sm:text-base">{content}</p>
+      </div>
+    )
+  }
 
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-sm leading-relaxed text-foreground",
-        isQuestion && "bg-muted/50",
-        className,
-      )}
-    >
-      <div className="flex items-start gap-2.5">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md",
-            isQuestion ? "bg-muted text-muted-foreground" : "bg-primary text-primary-foreground",
-          )}
-        >
-          {isQuestion ? <UserIcon className="size-3.5" /> : <BotIcon className="size-3.5" />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p role="heading" aria-level={4} className="sr-only">
-            {isQuestion ? "Your question" : "Assistant answer"}
-          </p>
-          <p className="break-words whitespace-pre-wrap">
-            {isQuestion ? content : renderAnswerMarkers(content)}
+    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-2 sm:gap-3">
+      <BrandMark className="size-6 sm:size-7" />
+      <div className="flex min-w-0 flex-col gap-3">
+        <div>
+          <p className="text-sm leading-6 font-semibold">KNEXUS<span className="sr-only"> answer</span></p>
+          <p className="mt-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap sm:text-base">
+            {renderAnswerMarkers(content)}
           </p>
         </div>
+        {children}
       </div>
-      {children !== undefined && children !== null ? <div className="min-w-0">{children}</div> : null}
     </div>
   )
 }
 
-/** Renders answer text, styling `[N]` citation markers as reference chips. */
 function renderAnswerMarkers(answer: string): React.ReactNode[] {
   return answer.split(/(\[\d+\])/g).map((piece, index) => {
     if (/^\[\d+\]$/.test(piece)) {
       return (
         <span
           key={`${piece}-${index}`}
-          className="mx-0.5 inline-flex items-center rounded-sm border border-border bg-muted px-1 align-super text-[10px] font-medium tabular-nums text-foreground"
+          className="mx-0.5 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-reference"
           title="Citation reference"
         >
           {piece}

@@ -12,13 +12,13 @@ KNEXUS is an academic knowledge assistant with evidence-grounded answers and lat
 | 3 - Evaluation and integration | Reproducible held-out retrieval/answer/security/UI results, measured runtime/load, dependency/CI decisions and integrated report |
 | 4 - Submission | Rehearsed reproducible demo, verified results/limitations, completed report/abstract/slides and required hardcopies |
 
-H01/H02 are implemented; Phase 1 as a whole is incomplete. A demo actor permits local synthetic development only. Authentication/authorization must precede shared-sensitive data or external deployment, even if the broader security milestone is Phase 2.
+Phase 1 is complete (signed off 1 December 2026). Phase 2 session login (`AUTH_MODE=demo|session`, demo still running in `demo` mode) and Docker Compose deployment are built; append-only audit log and governed sandbox action remain pending.
 
 Hassan coordinates backend/data/runtime/integration; Naveed generation/tools/research; Zaid the full frontend and visuals. Accountable owners and paths live in the responsibility document.
 
 ## Scope after the core path
 
-Hosted generation and embeddings, with selective reuse from the pinned personal project in [TRD](TRD.md), are now the Phase 1 target. Hosted generation transport (PR #13), generation evaluation harness (PR #15), offline hosted embedding dispatch protection (PR #16), hosted input token validation (PR #19), backend generation wiring (PR #21), frontend dashboard in frontend/app (PR #23), and CI tokenizer caching (PR #26) are merged into main. Frontend live-mode backend connection and live demo verification remain in progress. Connectors and broader business modules remain later reviewed decisions. Preserve adapter boundaries and a single PostgreSQL store, but do not add platform breadth, queues or agents simply to match a future blueprint. No commercial readiness is claimed by the academic prototype.
+Hosted generation and embeddings, with selective reuse from the pinned personal project in [TRD](TRD.md), are now the Phase 1 target. Phase 1 RAG, frontend live-mode integration, and full 12/12 hosted demo verification are complete and merged into `main` (PR #37). Phase 2 server-side session login (PR #38, PR #39, PR #40) and Docker Compose deployment (PR #41) are merged; append-only audit log and governed sandbox action remain pending. Connectors and broader business modules remain later reviewed decisions. Preserve adapter boundaries and a single PostgreSQL store, but do not add platform breadth, queues or agents simply to match a future blueprint. No commercial readiness is claimed by the academic prototype.
 
 ## Academic prerequisites
 

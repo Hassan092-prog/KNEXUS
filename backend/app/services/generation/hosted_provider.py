@@ -185,6 +185,31 @@ def _rate_limit_diagnostics(response: httpx.Response) -> str:
     return " (" + "; ".join(parts[:3]) + ")"
 
 
+def _provider_error_summary(response: httpx.Response) -> str:
+    """Bounded summary of a provider 4xx error body for server logs only.
+
+    Logs the provider's error type/code/message. Never headers or the request
+    (which carry the key), and never the content of `failed_generation`
+    (model output that may quote restricted documents): only its length.
+    """
+    try:
+        body = response.json()
+    except ValueError:
+        return f"non-JSON body ({len(response.content)} bytes)"
+    error = body.get("error") if isinstance(body, dict) else None
+    if not isinstance(error, dict):
+        return "JSON body without an error object"
+    parts = [
+        f"{key}={str(error[key])[:300]!r}"
+        for key in ("type", "code", "param", "message")
+        if error.get(key) is not None
+    ]
+    failed = error.get("failed_generation")
+    if isinstance(failed, str):
+        parts.append(f"failed_generation_chars={len(failed)}")
+    return "; ".join(parts) or "empty error object"
+
+
 async def hosted_generate(
     request: GenerationRequest,
     *,
@@ -407,6 +432,13 @@ async def hosted_generate(
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
         retry_after_val: float | None = None
+        if 400 <= status < 500 and status != 429:
+            logger.warning(
+                "Provider returned HTTP %s for model %s: %s",
+                status,
+                model,
+                _provider_error_summary(exc.response),
+            )
         if status == 429:
             limit_headers = {
                 k.lower(): v.strip()[:60]

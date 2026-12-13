@@ -257,6 +257,11 @@ def get_generation_service(
                 api_base_url=settings.GENERATION_BASE_URL,
                 temperature=settings.GENERATION_TEMPERATURE,
                 seed=settings.GENERATION_SEED,
+                reasoning_effort=(
+                    settings.GENERATION_REASONING_EFFORT
+                    if provider_clean in {"groq", "openai"}
+                    else None
+                ),
                 dispatch_policy=resolved_policy,
                 quota_ledger=resolved_ledger,
                 transport=resolved_transport,

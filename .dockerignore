@@ -1,0 +1,22 @@
+.git
+.gitignore
+**/node_modules
+**/dist
+**/.next
+**/venv
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+.knexus-private-storage
+data
+docs
+Templates
+Guidelines and NOtices
+backend/tests
+frontend/app/coverage

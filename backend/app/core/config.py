@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     # Fail-closed prompt character boundary (~4,000-5,300 tokens); not a guaranteed token count.
     GENERATION_MAX_PROMPT_CHARS: int = Field(default=16000, gt=0)
     GENERATION_SEED: int | None = None
+    # Reasoning models (e.g. Groq openai/gpt-oss-*) spend completion tokens on
+    # hidden reasoning before the JSON answer; "low" keeps that within budget.
+    # Sent only to groq/openai. Unset = provider default.
+    GENERATION_REASONING_EFFORT: Literal["low", "medium", "high"] | None = None
     GENERATION_MIN_INTERVAL_SECONDS: float = Field(default=0.0, ge=0.0)
 
     # Deprecated: Local Ollama provider is refused in Phase 1 (hosted providers only).

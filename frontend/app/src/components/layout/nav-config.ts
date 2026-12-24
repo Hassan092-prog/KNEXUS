@@ -1,3 +1,4 @@
+import type { AuthUser, DocumentRole } from "@/lib/api/contracts"
 import { env } from "@/lib/env"
 import {
   LayoutDashboardIcon,
@@ -21,6 +22,8 @@ export interface NavItem {
   external?: boolean
   /** Destination for external items. */
   href?: string
+  /** Show only to users holding this role (inherited roles count). */
+  requiredRole?: DocumentRole
 }
 
 export interface NavSection {
@@ -41,6 +44,7 @@ export const navItems: NavItem[] = [
     section: "system",
     external: true,
     href: `${env.apiBaseUrl}/docs`,
+    requiredRole: "orgadmin",
   },
 ]
 
@@ -56,6 +60,23 @@ export const navSections: NavSection[] = [
     items: navItems.filter((item) => item.section === "system"),
   },
 ]
+
+/**
+ * Sections for the signed-in user. Without a user (demo auth mode has no
+ * session) nothing is filtered. This only tidies the menu: access itself is
+ * enforced by the server.
+ */
+export function navSectionsFor(user: AuthUser | null | undefined): NavSection[] {
+  if (!user) return navSections
+  return navSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter(
+        (item) => !item.requiredRole || user.effective_roles.includes(item.requiredRole),
+      ),
+    }))
+    .filter((section) => section.items.length > 0)
+}
 
 export interface BreadcrumbItem {
   label: string

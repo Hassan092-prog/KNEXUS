@@ -4,7 +4,7 @@ KNEXUS is a modular FastAPI application with PostgreSQL/pgvector persistence, ho
 
 ## Model Policy
 - Embeddings: Google `gemini-embedding-001` at 384 dimensions via `outputDimensionality`, in `backend/app/services/ingestion/embedding.py`.
-- Generation: Groq `openai/gpt-oss-120b` with `GENERATION_REASONING_EFFORT=low` and `GENERATION_MAX_TOKENS=1024`. Provider 4xx error bodies are logged without keys or model output.
+- Generation: Groq `openai/gpt-oss-120b` with `GENERATION_REASONING_EFFORT=low` and `GENERATION_MAX_TOKENS=2048`. Provider 4xx error bodies are logged without keys or model output.
 - The browser only calls the KNEXUS backend, never a provider, and holds no keys.
 - Local MiniLM (`sentence-transformers/all-MiniLM-L6-v2`) and the fake generator are for tests and CI only.
 - No automatic retries or fallback between providers. No paid usage without Hassan's approval.

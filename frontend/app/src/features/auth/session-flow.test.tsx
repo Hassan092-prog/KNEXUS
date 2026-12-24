@@ -212,7 +212,7 @@ describe("session authentication", () => {
     expect(screen.getByText("Page not found")).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Sign in to KNEXUS" })).toBeNull()
     await act(() => router.navigate("/assistant"))
-    expect(screen.getByRole("heading", { name: "Assistant" })).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Question for the knowledge assistant" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Logout" })).toBeNull()
     expect(adapter).not.toHaveBeenCalled()
   })

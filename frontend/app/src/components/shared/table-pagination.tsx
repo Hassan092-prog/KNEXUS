@@ -23,12 +23,12 @@ export function TablePagination({
   return (
     <nav
       aria-label="Pagination"
-      className={cn("flex items-center justify-between gap-3 px-1 py-3 text-xs text-muted-foreground", className)}
+      className={cn("flex items-center justify-between gap-3 px-4 py-3 text-xs tabular-nums text-muted-foreground", className)}
     >
       <div className="min-w-0">
         Page {page} of {pageCount}
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -37,8 +37,8 @@ export function TablePagination({
           }}
           disabled={page <= 1}
         >
-          <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
-          Prev
+          <ChevronLeftIcon className="size-4" strokeWidth={1.5} aria-hidden="true" />
+          Previous
         </Button>
         <Button
           variant="outline"
@@ -49,7 +49,7 @@ export function TablePagination({
           disabled={page >= pageCount}
         >
           Next
-          <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+          <ChevronRightIcon className="size-4" strokeWidth={1.5} aria-hidden="true" />
         </Button>
       </div>
     </nav>

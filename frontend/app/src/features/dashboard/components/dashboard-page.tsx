@@ -12,30 +12,31 @@ import { StatCard } from "@/components/shared/stat-card"
 import { useDashboardOverview } from "@/features/dashboard/hooks/use-dashboard-overview"
 import { UploadDialog } from "@/features/documents/components/upload-dialog"
 import { DocumentCard } from "@/features/documents/components/document-card"
+import { ROLE_LABELS, STATUS_LABELS } from "@/features/documents/document-labels"
+import { formatDateTime } from "@/lib/utils/format"
 import type { DocumentState } from "@/features/documents/types/document.types"
-
-const dateFormatter = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-})
 
 const statusOrder: DocumentState[] = ["complete", "processing", "queued", "failed"]
 
+const statsGrid = "grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
+const totalCard = "col-span-2"
+
 const statusCardCaption: Record<DocumentState, string> = {
-  complete: "Ready for knowledge queries",
-  processing: "Currently being processed",
-  queued: "Waiting to be processed",
+  complete: "Ready for questions",
+  processing: "Indexing content",
+  queued: "Waiting to start",
   failed: "Requires attention",
 }
 
 function StatsSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-      {[...statusOrder, "total"].map((key) => (
+    <div className={statsGrid}>
+      {["total" as const, ...statusOrder].map((key) => (
         <StatCard
           key={key}
           value={<Skeleton className="h-6 w-20" />}
-          label={key === "total" ? "Total documents" : key[0].toUpperCase() + key.slice(1)}
+          label={key === "total" ? "Total documents" : STATUS_LABELS[key]}
+          className={key === "total" ? totalCard : undefined}
           caption="—"
         />
       ))}
@@ -45,16 +46,16 @@ function StatsSkeleton() {
 
 function RecentDocumentsSkeleton() {
   return (
-    <div className="mt-10 rounded-lg border border-border bg-card p-5">
-      <div className="flex items-start justify-between gap-2 mb-4">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+    <div className="mt-8 rounded-xl border border-border bg-card p-4">
+      <div className="mb-4 flex items-start justify-between gap-2">
+        <p className="text-base font-medium text-foreground">
           Recent documents
         </p>
         <Skeleton className="h-4 w-24" />
       </div>
       <div className="flex flex-col gap-3">
         {[0, 1, 2, 3, 4].map((row) => (
-          <div key={row} className="flex gap-4">
+          <div key={row} className="flex min-w-0 gap-4 overflow-hidden">
             <Skeleton className="h-8 w-12 shrink-0 rounded-lg" />
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-4 w-20" />
@@ -83,7 +84,7 @@ export function DashboardPage() {
     <>
       <PageHeader
         title="Overview"
-        description="Monitor the state of your organization's knowledge base."
+        description="See which documents are ready to search and which need attention"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <UploadDialog
@@ -97,11 +98,8 @@ export function DashboardPage() {
             <Button asChild variant="outline" size="sm">
               <Link to="/assistant">
                 Ask the assistant
-                <ArrowRightIcon className="ml-1 size-4" aria-hidden="true" />
+                <ArrowRightIcon className="size-4" aria-hidden="true" />
               </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/documents">View all documents</Link>
             </Button>
           </div>
         }
@@ -121,17 +119,18 @@ export function DashboardPage() {
         />
       ) : data ? (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <div className={statsGrid}>
             <StatCard
               value={data.total.toLocaleString()}
               label="Total documents"
-              caption="Accessible documents"
+              caption="Documents you can access"
+              className={totalCard}
             />
             {statusOrder.map((status) => (
               <StatCard
                 key={status}
                 value={data.statusCounts[status].toLocaleString()}
-                label={status[0].toUpperCase() + status.slice(1)}
+                label={STATUS_LABELS[status]}
                 caption={statusCardCaption[status]}
               />
             ))}
@@ -140,27 +139,25 @@ export function DashboardPage() {
           {data.capped ? (
             <p className="mt-3 text-xs text-muted-foreground" role="status">
               Status counts cover the {data.scanned.toLocaleString()} most recent of {data.total.toLocaleString()} documents
-              (scan limit); the total remains the complete backend count.
             </p>
           ) : null}
 
-          <section className="mt-10">
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div>
-                <h2 className="text-sm font-semibold tracking-tight text-foreground">
-                  Recent documents
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Newest documents first. Click a document to view its details.
-                </p>
-              </div>
+          <section className="mt-8">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-medium text-foreground">Recent documents</h2>
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/documents">
+                  View all documents
+                  <ArrowRightIcon className="size-4" aria-hidden="true" />
+                </Link>
+              </Button>
             </div>
 
             {data.total === 0 ? (
               <EmptyState
                 variant="surface"
                 title="No documents yet"
-                description="Documents uploaded through the backend appear here once they are visible to the server-side demo actor."
+                description="Accessible documents appear here after upload"
                 action={
                   <Button asChild variant="outline" size="sm">
                     <Link to="/documents">Open the document library</Link>
@@ -169,23 +166,23 @@ export function DashboardPage() {
               />
             ) : (
               <>
-                <div className="hidden overflow-hidden rounded-lg border border-border bg-card lg:block">
-                  <table className="w-full text-sm">
+                <div className="hidden overflow-hidden rounded-xl border border-border bg-card lg:block">
+                  <table aria-label="Recent documents" className="w-full text-sm">
                     <thead>
                       <tr className="bg-muted/50 border-b border-border">
-                        <th className="w-14 px-3 py-2.5 text-left text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                        <th scope="col" className="w-14 px-3 py-3 text-left text-xs font-medium text-muted-foreground">
                           Type
                         </th>
-                        <th className="px-3 py-2.5 text-left text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                        <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-muted-foreground">
                           Title
                         </th>
-                        <th className="w-28 px-3 py-2.5 text-left text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                        <th scope="col" className="w-28 px-3 py-3 text-left text-xs font-medium text-muted-foreground">
                           Status
                         </th>
-                        <th className="w-16 px-3 py-2.5 text-right text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                        <th scope="col" className="w-16 px-3 py-3 text-right text-xs font-medium text-muted-foreground">
                           Chunks
                         </th>
-                        <th className="w-40 px-3 py-2.5 text-right text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                        <th scope="col" className="w-40 px-3 py-3 text-right text-xs font-medium text-muted-foreground">
                           Created
                         </th>
                       </tr>
@@ -194,7 +191,7 @@ export function DashboardPage() {
                       {data.recent.map((document) => (
                         <tr
                           key={document.id}
-                          className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors"
+                          className="border-b border-border last:border-0 transition-colors hover:bg-muted/50 focus-within:bg-muted/50"
                         >
                           <td className="px-3 py-3">
                             <DocumentTypeIcon sourceType={document.source_type} />
@@ -202,22 +199,22 @@ export function DashboardPage() {
                           <td className="px-3 py-3">
                             <Link
                               to={`/documents/${document.id}`}
-                              className="font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                              className="wrap-anywhere font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               {document.title}
                             </Link>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              {document.allowed_roles.join(", ")}
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {document.allowed_roles.map((role) => ROLE_LABELS[role]).join(", ")}
                             </p>
                           </td>
                           <td className="px-3 py-3">
                             <StatusBadge status={document.status} />
                           </td>
                           <td className="px-3 py-3 text-right tabular-nums text-xs text-muted-foreground">
-                            {document.chunk_count}
+                            {document.chunk_count.toLocaleString()}
                           </td>
                           <td className="px-3 py-3 text-right tabular-nums text-xs text-muted-foreground">
-                            {dateFormatter.format(new Date(document.created_at))}
+                            {formatDateTime(document.created_at)}
                           </td>
                         </tr>
                       ))}

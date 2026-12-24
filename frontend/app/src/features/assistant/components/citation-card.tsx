@@ -31,27 +31,28 @@ export function CitationCard({ citation }: { citation: Citation }) {
   ]
 
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/40 p-3 text-xs">
-      <span aria-label={`Citation ${citation.id}`} className="font-mono text-muted-foreground tabular-nums">
+    <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/50 p-4">
+      <span aria-label={`Citation ${citation.id}`} className="shrink-0 font-mono text-xs font-medium leading-5 tabular-nums text-reference">
         [{citation.id}]
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-foreground" title={citation.document_title}>
+        <p className="wrap-anywhere text-sm font-medium text-foreground" title={citation.document_title}>
           {citation.document_title}
         </p>
-        <p className="mt-1 break-words text-xs text-muted-foreground leading-relaxed">{visibleExcerpt}</p>
+        <p className="mt-1 break-words text-sm leading-relaxed text-foreground">{visibleExcerpt}</p>
         {isTruncatable ? (
           <button
             type="button"
+            aria-expanded={expanded}
             onClick={() => setExpanded((value) => !value)}
-            className="mt-1 cursor-pointer text-[10px] text-primary underline underline-offset-2 hover:text-foreground"
+            className="mt-1 cursor-pointer rounded-sm text-xs font-medium text-reference underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             {expanded ? "Show less" : "Show more"}
           </button>
         ) : null}
-        <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] tabular-nums text-muted-foreground/80">
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs tabular-nums text-muted-foreground">
           {meta.map((item, index) => (
-            <span key={item} className="flex items-center gap-1.5">
+            <span key={item} className="flex items-center gap-2">
               {index > 0 ? (
                 <span aria-hidden="true">·</span>
               ) : null}

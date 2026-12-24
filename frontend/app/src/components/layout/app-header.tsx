@@ -13,6 +13,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { resolveBreadcrumbs } from "@/components/layout/nav-config"
+import { BrandMark } from "@/components/shared/brand-mark"
 import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { SessionContext } from "@/features/auth/session-context"
 import { ROLE_LABELS } from "@/features/documents/document-labels"
@@ -46,7 +47,7 @@ export function AppHeader({
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-border bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-4 lg:px-6">
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4 sm:px-4 lg:px-6">
       <Button
         variant="ghost"
         size="icon"
@@ -56,6 +57,14 @@ export function AppHeader({
       >
         <MenuIcon className="size-4" aria-hidden="true" />
       </Button>
+
+      <Link
+        to="/"
+        aria-label="KNEXUS home"
+        className="shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+      >
+        <BrandMark className="size-6" />
+      </Link>
 
       <Breadcrumb className={session?.user ? "hidden sm:block" : undefined}>
         <BreadcrumbList>
@@ -78,7 +87,7 @@ export function AppHeader({
                   </BreadcrumbLink>
                 )}
                 {!isLast ? (
-                  <BreadcrumbSeparator className="size-3.5 text-muted-foreground/50" />
+                  <BreadcrumbSeparator className="size-4 text-muted-foreground" />
                 ) : null}
               </BreadcrumbItem>
             )

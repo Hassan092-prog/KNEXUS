@@ -2,7 +2,7 @@ import { env } from "@/lib/env"
 import {
   LayoutDashboardIcon,
   LibraryBigIcon,
-  SparklesIcon,
+  MessageSquareTextIcon,
   BookIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -32,7 +32,7 @@ export interface NavSection {
 export const navItems: NavItem[] = [
   { label: "Overview", to: "/", end: true, icon: LayoutDashboardIcon, section: "workspace" },
   { label: "Documents", to: "/documents", end: false, icon: LibraryBigIcon, section: "workspace" },
-  { label: "Assistant", to: "/assistant", end: false, icon: SparklesIcon, section: "workspace" },
+  { label: "Assistant", to: "/assistant", end: false, icon: MessageSquareTextIcon, section: "workspace" },
   {
     label: "API documentation",
     to: "",

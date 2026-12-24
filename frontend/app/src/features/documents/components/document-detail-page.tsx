@@ -37,7 +37,7 @@ export function DocumentDetailPage() {
 
   return (
     <div>
-      <Button asChild variant="outline" size="sm" className="mb-6 -ml-1">
+      <Button asChild variant="outline" size="sm" className="mb-6">
         <Link to="/documents">
           <ArrowLeftIcon className="size-4" aria-hidden="true" />
           Documents
@@ -46,7 +46,7 @@ export function DocumentDetailPage() {
 
       <PageHeader
         title="Document details"
-        description="Information about this document and its processing state."
+        description="Review document access and processing progress"
       />
 
       {detail.isLoading ? (
@@ -56,7 +56,7 @@ export function DocumentDetailPage() {
           <EmptyState
             icon={LibraryIcon}
             title="Document not found"
-            description="This document does not exist, is not visible to this actor, or has been removed."
+            description="Check the address or find the document in the library"
             action={
               <Button asChild variant="outline" size="sm">
                 <Link to="/documents">Back to the document library</Link>
@@ -77,7 +77,7 @@ export function DocumentDetailPage() {
             <div className="flex items-start gap-3">
               <DocumentTypeIcon sourceType={document.source_type} className="size-9" />
               <div className="min-w-0">
-                <h2 className="break-words font-heading text-base font-semibold tracking-tight text-foreground">
+                <h2 className="break-words font-heading text-lg font-medium text-foreground">
                   {document.title}
                 </h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">{TYPE_LABELS[document.source_type]}</p>
@@ -118,7 +118,7 @@ export function DocumentDetailPage() {
                 label="Document ID"
                 value={
                   <span className="flex items-center gap-1">
-                    <code className="min-w-0 break-all font-mono text-[11px]">{document.id}</code>
+                    <code className="min-w-0 break-all font-mono text-xs">{document.id}</code>
                     <CopyIdButton value={document.id} label="Copy document ID" />
                   </span>
                 }
@@ -130,7 +130,7 @@ export function DocumentDetailPage() {
               <>
                 <Separator />
                 <div>
-                  <h3 className="text-xs font-semibold tracking-tight text-foreground">Metadata</h3>
+                  <h3 className="text-sm font-medium text-foreground">Metadata</h3>
                   <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
                     {Object.entries(document.metadata).map(([key, value]) => (
                       <InfoRow key={key} label={key} value={<span className="break-words">{renderMetadataValue(value)}</span>} />

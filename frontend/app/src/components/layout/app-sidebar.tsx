@@ -1,3 +1,4 @@
+import { useContext } from "react"
 import { Link, NavLink } from "react-router-dom"
 import { cn } from "@/lib/utils"
 
@@ -9,7 +10,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { navSections } from "@/components/layout/nav-config"
+import { navSectionsFor } from "@/components/layout/nav-config"
+import { SessionContext } from "@/features/auth/session-context"
 import { getDataMode } from "@/lib/api"
 
 function SidebarBrand() {
@@ -38,12 +40,12 @@ function SectionHeading({ label }: { label: string }) {
 }
 
 function SidebarNavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const session = useContext(SessionContext)
   const linkClass = "flex h-9 items-center gap-2 rounded-md border border-transparent px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring"
 
   return (
     <nav aria-label="Primary" className="flex flex-col gap-6">
-      {navSections.map((section) => {
-        if (section.items.length === 0) return null
+      {navSectionsFor(session?.user).map((section) => {
         return (
           <div key={section.key} className="flex flex-col gap-1">
             <SectionHeading label={section.label} />

@@ -85,6 +85,21 @@ afterEach(() => {
 })
 
 describe("session authentication", () => {
+  it.each([
+    { role: "employee", effective_roles: ["employee"], visible: false },
+    { role: "manager", effective_roles: ["manager", "employee"], visible: false },
+    { role: "orgadmin", effective_roles: ["orgadmin", "manager", "employee"], visible: true },
+    { role: "superadmin", effective_roles: ["superadmin", "orgadmin", "manager", "employee"], visible: true },
+  ])("shows the API documentation link to $role: $visible", async ({ role, effective_roles, visible }) => {
+    setupApi({ "/auth/me": (config) => serve(config, { ...meResponse, role, effective_roles }) })
+    renderApp("/")
+
+    await screen.findByRole("heading", { name: "Overview" })
+    expect(screen.getByRole("link", { name: "Assistant" })).toBeInTheDocument()
+    expect(screen.queryAllByRole("link", { name: "API documentation" })).toHaveLength(visible ? 1 : 0)
+    expect(screen.queryAllByRole("heading", { name: "System" })).toHaveLength(visible ? 1 : 0)
+  })
+
   it("redirects an unauthenticated startup to login and signs in successfully", async () => {
     const login = pendingResponse()
     const adapter = setupApi({

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Loader2Icon, SendIcon } from "lucide-react"
+import { ArrowUpIcon, Loader2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -7,18 +7,10 @@ import { cn } from "@/lib/utils"
 
 const DEFAULT_MAX_LENGTH = 4000
 
-/**
- * Multiline query composer for `POST /query`.
- *
- * - Enter submits; Shift+Enter inserts a newline.
- * - Character budget mirrors the backend contract (1–4000 after trim); the
- *   counter turns destructive with the over-limit range.
- * - Disabled while a submission is in flight; the parent owns transport state.
- */
 export function QueryComposer({
   onSubmit,
   pending = false,
-  placeholder = "Ask a question about your documents…",
+  placeholder = "Ask about your documents",
   maxLength = DEFAULT_MAX_LENGTH,
   className,
   ariaLabel = "Question for the knowledge assistant",
@@ -35,66 +27,64 @@ export function QueryComposer({
   const overLimit = trimmed.length > maxLength
   const canSubmit = !pending && !overLimit && trimmed.length > 0
 
-  function trySubmit() {
+  function submitQuestion() {
     if (!canSubmit) return
     onSubmit(trimmed)
     setValue("")
   }
 
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
-      <div className="relative">
+    <form
+      aria-label="Ask a question"
+      className={cn("flex flex-col gap-2", className)}
+      onSubmit={(event) => {
+        event.preventDefault()
+        submitQuestion()
+      }}
+    >
+      <div className="rounded-2xl border border-input bg-card p-2 transition-colors has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-ring/30">
         <Textarea
           aria-label={ariaLabel}
           value={value}
-          maxLength={maxLength + maxLength / 10}
+          maxLength={maxLength + Math.floor(maxLength / 10)}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault()
-              trySubmit()
+              submitQuestion()
             }
           }}
           placeholder={placeholder}
-          rows={3}
-          disabled={pending}
-          className="min-h-20 resize-none pb-8"
+          rows={1}
+          enterKeyHint="send"
+          className="min-h-10 max-h-[min(10rem,30dvh)] resize-none rounded-lg border-0 px-2 py-2 focus-visible:ring-0 dark:bg-transparent"
           aria-invalid={overLimit}
         />
-        <span
-          aria-live="polite"
-          className={cn(
-            "absolute bottom-2 right-3 text-[11px] tabular-nums",
-            overLimit ? "font-medium text-destructive" : "text-muted-foreground/70",
-          )}
-        >
-          {trimmed.length}/{maxLength}
-        </span>
+        <div className="flex items-center justify-end gap-3 px-1">
+          <p className="sr-only text-xs text-muted-foreground sm:not-sr-only sm:mr-auto">
+            Enter to send · Shift+Enter for a new line
+          </p>
+          {trimmed.length > 0 ? (
+            <span className={cn("text-xs tabular-nums", overLimit ? "text-destructive" : "text-muted-foreground")}>
+              {trimmed.length.toLocaleString()}/{maxLength.toLocaleString()}
+            </span>
+          ) : null}
+          <Button type="submit" disabled={!canSubmit} aria-label="Submit question" size="lg">
+            {pending ? (
+              <Loader2Icon className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+            ) : (
+              <ArrowUpIcon className="size-4" strokeWidth={1.5} aria-hidden="true" />
+            )}
+            Ask
+          </Button>
+        </div>
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-muted-foreground/80">
-          Enter to ask · Shift+Enter for a new line
-        </p>
-        <Button
-          type="button"
-          onClick={trySubmit}
-          disabled={!canSubmit}
-          aria-label="Submit question"
-          size="sm"
-        >
-          {pending ? (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <SendIcon className="size-4" aria-hidden="true" />
-          )}
-          Ask
-        </Button>
-      </div>
+
       {overLimit ? (
-        <p role="alert" className="text-xs font-medium text-destructive">
-          The question exceeds the maximum of {maxLength} characters after trimming.
+        <p role="alert" className="px-1 text-xs font-medium text-destructive">
+          The question exceeds the maximum of {maxLength.toLocaleString()} characters after trimming
         </p>
       ) : null}
-    </div>
+    </form>
   )
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest"
-import { screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { AssistantPage } from "@/features/assistant/components/assistant-page"
+import { getAssistantApi } from "@/lib/api"
 import { renderWithProviders } from "@/test/utils"
 
 /**
@@ -86,7 +87,7 @@ describe("assistant workflow", () => {
     // citation card excerpt.
     expect(screen.getByText(/The synthetic handbook allows 21 days/)).toBeInTheDocument()
     expect(screen.getByLabelText(COMPOSER_LABEL)).toBeEnabled()
-    expect(screen.getByText(/Retrieval covers the assistant/)).toBeInTheDocument()
+    expect(screen.getByText(/Each question is answered independently/)).toBeInTheDocument()
     // The submitted question stays in the thread.
     expect(screen.getByText(/first question about leave/)).toBeInTheDocument()
   })
@@ -94,9 +95,7 @@ describe("assistant workflow", () => {
   it("shows questions in correct order with newest just above input", async () => {
     renderWithProviders(<AssistantPage />)
     await ask("first question about leave")
-    // The composer is disabled while a request is in flight; wait for it to
-    // become usable again before sending the next question.
-    await waitFor(() => expect(screen.getByLabelText(COMPOSER_LABEL)).toBeEnabled())
+    await waitFor(() => expect(screen.queryByText(/Retrieving evidence/)).not.toBeInTheDocument())
     await ask("second question about leave")
 
     // Questions are ordered oldest-at-top, newest-just-above-input.
@@ -111,7 +110,7 @@ describe("assistant workflow", () => {
   it("places the second question after the first one in the thread", async () => {
     renderWithProviders(<AssistantPage />)
     await ask("first question about leave")
-    await waitFor(() => expect(screen.getByLabelText(COMPOSER_LABEL)).toBeEnabled())
+    await waitFor(() => expect(screen.queryByText(/Retrieving evidence/)).not.toBeInTheDocument())
     await ask("second question about leave")
 
     const first = screen.getByText(/first question about leave/)
@@ -124,43 +123,66 @@ describe("assistant workflow", () => {
     expect(second.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it("scrolls the newest entry above the pinned composer when it is sent", async () => {
-    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
+  it("keeps the same composer outside the scrollable history when the thread opens", async () => {
     renderWithProviders(<AssistantPage />)
-    await ask("a freshly sent question")
-
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled())
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "end" })
-  })
-
-  it("scrolls again when the answer arrives so it is not hidden behind the composer", async () => {
-    // Track whether a scroll happened while the answer was already rendered.
-    let scrolledWithAnswerVisible = false
-    const scrollIntoView = vi
-      .spyOn(Element.prototype, "scrollIntoView")
-      .mockImplementation(() => {
-        if (screen.queryByText(/The synthetic handbook allows 21 days/)) {
-          scrolledWithAnswerVisible = true
-        }
-      })
-
-    renderWithProviders(<AssistantPage />)
-    await ask("a question whose answer must be revealed")
-    await screen.findByText(/The synthetic handbook allows 21 days/)
-
-    // The answer lands, and the thread scrolls again to reveal it above the
-    // pinned composer.
-    await waitFor(() => expect(scrolledWithAnswerVisible).toBe(true))
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "end" })
-  })
-
-  it("keeps the composer pinned to the bottom of the viewport", () => {
-    renderWithProviders(<AssistantPage />)
-
-    // The question box lives in a sticky bar so it never scrolls away.
     const composer = screen.getByLabelText(COMPOSER_LABEL)
-    const stickyBar = composer.closest("div.sticky")
-    expect(stickyBar).not.toBeNull()
-    expect(stickyBar).toHaveClass("bottom-0")
+    expect(screen.queryByRole("log")).not.toBeInTheDocument()
+
+    await ask("How much annual leave do employees get?")
+
+    const history = screen.getByRole("log", { name: "Chat history" })
+    expect(history).toContainElement(screen.getByText(/The synthetic handbook allows 21 days/))
+    expect(history).not.toContainElement(composer)
+    expect(screen.getByLabelText(COMPOSER_LABEL)).toBe(composer)
+  })
+
+  it("follows the latest messages while the reader is at the bottom", async () => {
+    renderWithProviders(<AssistantPage />)
+    await ask("First question about leave")
+    const history = screen.getByRole("log")
+    Object.defineProperties(history, {
+      clientHeight: { value: 300 },
+      scrollHeight: { value: 900 },
+    })
+    history.scrollTop = 600
+    fireEvent.scroll(history)
+
+    await ask("Another question about leave")
+
+    expect(history.scrollTop).toBeGreaterThan(600)
+    expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument()
+  })
+
+  it("keeps the reader's scroll position when an answer arrives and can jump back to the bottom", async () => {
+    const api = getAssistantApi()
+    const reply = await api.submitQuery({ question: "annual leave", top_k: 5, stream: false })
+    renderWithProviders(<AssistantPage />)
+    await ask("First question about leave")
+
+    let finishAnswer = () => {}
+    const pendingAnswer = new Promise<typeof reply>((resolve) => {
+      finishAnswer = () => resolve(reply)
+    })
+    using submitQuery = vi.spyOn(api, "submitQuery").mockReturnValueOnce(pendingAnswer)
+    await ask("Second question about leave")
+    expect(submitQuery).toHaveBeenCalledOnce()
+    expect(screen.getByText(/Retrieving evidence/)).toBeInTheDocument()
+
+    const history = screen.getByRole("log")
+    Object.defineProperties(history, {
+      clientHeight: { value: 300 },
+      scrollHeight: { value: 900 },
+    })
+    history.scrollTop = 100
+    fireEvent.scroll(history)
+
+    await act(async () => finishAnswer())
+    expect(screen.getAllByText(/The synthetic handbook allows 21 days/)).toHaveLength(2)
+    expect(history.scrollTop).toBe(100)
+
+    await userEvent.click(screen.getByRole("button", { name: "Jump to latest" }))
+    expect(history.scrollTop).toBeGreaterThan(100)
+    expect(history).toHaveFocus()
+    expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument()
   })
 })

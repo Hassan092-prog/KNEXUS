@@ -54,9 +54,9 @@ export function CopyIdButton({
           className={cn("text-muted-foreground", className)}
         >
           {copied ? (
-            <CheckIcon className="size-3.5 text-status-complete-foreground" aria-hidden="true" />
+            <CheckIcon className="size-4 text-status-complete-foreground" strokeWidth={1.5} aria-hidden="true" />
           ) : (
-            <CopyIcon className="size-3.5" aria-hidden="true" />
+            <CopyIcon className="size-4" strokeWidth={1.5} aria-hidden="true" />
           )}
         </Button>
       </TooltipTrigger>

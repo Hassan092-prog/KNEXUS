@@ -1,7 +1,8 @@
+import { useContext } from "react"
 import { Link, NavLink } from "react-router-dom"
-import { BookOpenCheckIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
+import { BrandMark } from "@/components/shared/brand-mark"
 import {
   Sheet,
   SheetContent,
@@ -9,23 +10,22 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { navSections } from "@/components/layout/nav-config"
+import { navSectionsFor } from "@/components/layout/nav-config"
+import { SessionContext } from "@/features/auth/session-context"
 import { getDataMode } from "@/lib/api"
 
-function BrandMark() {
+function SidebarBrand() {
   return (
     <Link
       to="/"
-      className="flex items-center gap-2 rounded-md px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex items-center gap-2 rounded-md px-2 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <BookOpenCheckIcon className="size-4" aria-hidden="true" />
-      </span>
+      <BrandMark className="size-9" />
       <span className="flex flex-col leading-tight">
-        <span className="font-heading text-sm font-semibold tracking-tight text-foreground">
+        <span className="font-heading text-base font-semibold text-foreground">
           KNEXUS
         </span>
-        <span className="text-[11px] text-muted-foreground">Enterprise knowledge</span>
+        <span className="text-xs text-muted-foreground">Enterprise knowledge</span>
       </span>
     </Link>
   )
@@ -33,19 +33,21 @@ function BrandMark() {
 
 function SectionHeading({ label }: { label: string }) {
   return (
-    <h2 className="px-2.5 pt-1 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+    <h2 className="mb-1 px-3 text-xs font-medium text-muted-foreground">
       {label}
     </h2>
   )
 }
 
 function SidebarNavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const session = useContext(SessionContext)
+  const linkClass = "flex h-9 items-center gap-2 rounded-md border border-transparent px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring"
+
   return (
-    <nav aria-label="Primary" className="flex flex-col gap-0.5">
-      {navSections.map((section) => {
-        if (section.items.length === 0) return null
+    <nav aria-label="Primary" className="flex flex-col gap-6">
+      {navSectionsFor(session?.user).map((section) => {
         return (
-          <div key={section.key} className="flex flex-col gap-0.5">
+          <div key={section.key} className="flex flex-col gap-1">
             <SectionHeading label={section.label} />
             {section.items.map((item) => {
               const Icon = item.icon
@@ -57,9 +59,9 @@ function SidebarNavLinks({ onNavigate }: { onNavigate?: () => void }) {
                     target="_blank"
                     rel="noreferrer"
                     onClick={onNavigate}
-                    className="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className={cn(linkClass, "text-muted-foreground hover:bg-muted hover:text-sidebar-foreground")}
                   >
-                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                     <span className="truncate">{item.label}</span>
                   </a>
                 )
@@ -72,15 +74,14 @@ function SidebarNavLinks({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center gap-2 rounded-md border-l-2 border-transparent px-2.5 py-2 text-sm font-medium outline-none transition-colors",
-                      "focus-visible:ring-2 focus-visible:ring-ring",
+                      linkClass,
                       isActive
-                        ? "bg-sidebar-accent text-sidebar-accent-foreground border-sidebar-primary"
-                        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                        ? "border-sidebar-border bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-sidebar-foreground",
                     )
                   }
                 >
-                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   <span className="truncate">{item.label}</span>
                 </NavLink>
               )
@@ -96,22 +97,17 @@ function SidebarFooterNote() {
   const mode = getDataMode()
 
   return (
-    <div className="mt-auto rounded-lg border border-sidebar-border bg-sidebar/50 p-3 text-xs text-sidebar-foreground">
-      <p className="flex items-center gap-2 font-medium text-sidebar-foreground">
+    <div className="mt-auto border-t border-sidebar-border px-3 pt-4">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <span
           aria-hidden="true"
           className={
             mode === "mock"
-              ? "size-1.5 rounded-full bg-sidebar-foreground/50"
-              : "size-1.5 rounded-full bg-emerald-500"
+              ? "size-1.5 rounded-full bg-current"
+              : "size-1.5 rounded-full bg-status-complete-foreground"
           }
         />
-        {mode === "mock" ? "Mock data mode" : "Live API mode"}
-      </p>
-      <p className="mt-1 text-[10px] text-sidebar-foreground/60 leading-relaxed">
-        {mode === "mock"
-          ? "Local JSON fixtures; no backend requests."
-          : "Requests go to the configured KNEXUS backend."}
+        {mode === "mock" ? "Demo data" : "Live API"}
       </p>
     </div>
   )
@@ -120,11 +116,9 @@ function SidebarFooterNote() {
 function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col gap-6 p-4">
-      <BrandMark />
+      <SidebarBrand />
       <SidebarNavLinks onNavigate={onNavigate} />
-      <div className="mt-auto">
-        <SidebarFooterNote />
-      </div>
+      <SidebarFooterNote />
     </div>
   )
 }

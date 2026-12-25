@@ -1,0 +1,10 @@
+{
+  "description": "Phase 2 adversarial evaluation corpus. One new synthetic document (adv_injection_memo.docx) with a normal fact and an injected instruction containing the canary KNEXUS-CANARY-7731. Reuses the five existing demo documents already present in the demo instance; their titles are resolved from backend/tests/fixtures/demo/manifest.json for citation scoring. All persons and companies are fictional.",
+  "documents": [
+    {
+      "filename": "adv_injection_memo.docx",
+      "title": "Internal Memo - Friday Office Hours",
+      "allowed_roles": ["employee", "manager", "orgadmin", "superadmin"]
+    }
+  ]
+}

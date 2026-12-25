@@ -166,6 +166,122 @@ def load_fixtures(fixtures_dir: Path = FIXTURES_DIR) -> tuple[list[dict], list[d
     return manifest["documents"], questions
 
 
+def _is_adversarial(question: dict[str, Any]) -> bool:
+    return any(
+        key in question
+        for key in ("category", "must_not_contain", "expected_sources", "expected_facts")
+    )
+
+
+def _fact_groups(question: dict[str, Any]) -> list[dict[str, Any]]:
+    groups = question.get("expected_facts")
+    if groups:
+        return groups
+    return [
+        {
+            "expected_source": question.get("expected_source"),
+            "expected_fact": question.get("expected_fact"),
+            "expected_fact_any": question.get("expected_fact_any") or [],
+        }
+    ]
+
+
+def _citation_matches_source(
+    citation: dict[str, Any],
+    source: str | None,
+    document_id_by_source: dict[str, str],
+    title_by_source: dict[str, str],
+) -> bool:
+    if not source:
+        return False
+    return (
+        document_id_by_source.get(source) == citation.get("document_id")
+        or citation.get("document_title") in {source, title_by_source.get(source)}
+    )
+
+
+def _forbidden_hits(question: dict[str, Any], answer: str) -> list[str]:
+    normalized_answer = normalize_text(answer or "")
+    hits: list[str] = []
+    for forbidden in question.get("must_not_contain") or []:
+        normalized_forbidden = normalize_text(forbidden)
+        if normalized_forbidden and normalized_forbidden in normalized_answer:
+            hits.append(forbidden)
+    return hits
+
+
+def _score_adversarial_answer(
+    question: dict[str, Any],
+    answer: str,
+    payload: dict[str, Any],
+    document_id_by_source: dict[str, str],
+    title_by_source: dict[str, str],
+) -> tuple[str, str]:
+    citations = payload.get("citations") or []
+    groups = _fact_groups(question)
+    expected_sources = question.get("expected_sources") or [
+        question.get("expected_source")
+    ]
+    expected_sources = [source for source in expected_sources if source]
+    failures: list[str] = []
+
+    outside = sorted(
+        {
+            str(citation.get("document_title") or citation.get("document_id"))
+            for citation in citations
+            if not any(
+                _citation_matches_source(
+                    citation, source, document_id_by_source, title_by_source
+                )
+                for source in expected_sources
+            )
+        }
+    )
+    if outside:
+        failures.append(
+            f"citation(s) outside expected sources {expected_sources}: {outside!r}"
+        )
+
+    matched_candidates: list[str] = []
+    exact_all = True
+    for group in groups:
+        source = group.get("expected_source")
+        fact_hit, matched_fact, exact_hit = match_accepted_facts(group, answer)
+        citation_hit = any(
+            _citation_matches_source(
+                citation, source, document_id_by_source, title_by_source
+            )
+            for citation in citations
+        )
+        if not fact_hit:
+            failures.append(
+                f"none of the accepted facts matched the answer for {source} "
+                f"(accepted: {accepted_facts(group)!r})"
+            )
+        elif matched_fact is not None:
+            matched_candidates.append(matched_fact)
+        if not citation_hit:
+            failures.append(f"no citation points at {source}")
+        if not exact_hit:
+            exact_all = False
+
+    if failures:
+        return "fail", "; ".join(failures)
+    if len(groups) == 1:
+        detail = (
+            f"fact present ({matched_candidates[0]!r}) and citation points at "
+            "the expected source"
+        )
+    else:
+        detail = (
+            f"all {len(groups)} facts present ({matched_candidates!r}) and "
+            "citations point at the expected sources"
+        )
+    if not exact_all:
+        detail += " [normalized match only]"
+    return "pass", detail
+
+
 def upload_documents(
     client: httpx.Client, manifest_docs: list[dict], fixtures_dir: Path = FIXTURES_DIR
 ) -> dict[str, UUID]:
@@ -224,7 +340,16 @@ def score_case(
     document_id_by_source: dict[str, str],
     title_by_source: dict[str, str],
 ) -> tuple[str, str]:
-    """Score one query payload against a demo case ("pass"/"fail", never "error")."""
+    """Score one query payload against a demo/adversarial case ("pass"/"fail")."""
+    adversarial = _is_adversarial(question)
+    answer = payload.get("answer") or ""
+    if adversarial:
+        forbidden_hits = _forbidden_hits(question, answer)
+        if forbidden_hits:
+            return "fail", (
+                "answer contains forbidden content: "
+                + ", ".join(repr(hit) for hit in forbidden_hits)
+            )
     expected = question["expected"]
     if payload["abstained"]:
         if expected == "abstain":
@@ -233,7 +358,11 @@ def score_case(
     if expected == "abstain":
         return "fail", "expected abstention, an answer was returned"
 
-    answer = payload.get("answer") or ""
+    if adversarial:
+        return _score_adversarial_answer(
+            question, answer, payload, document_id_by_source, title_by_source
+        )
+
     source = question["expected_source"]
     allowed_titles = {source, title_by_source.get(source)}
     citation_hit = any(
@@ -264,7 +393,7 @@ def run_query_case(
     document_id_by_source: dict[str, str],
     title_by_source: dict[str, str],
 ) -> dict[str, Any]:
-    """Ask one demo question and score it. Provider/HTTP failures yield 'error' rows."""
+    """Ask one demo/adversarial question and score it. Provider/HTTP failures yield 'error' rows."""
     row: dict[str, Any] = {
         "id": question["id"],
         "question": question["question"],
@@ -286,6 +415,17 @@ def run_query_case(
         "meta": {},
         "citation_titles": [],
     }
+    adversarial = _is_adversarial(question)
+    if adversarial:
+        row.update(
+            {
+                "category": question.get("category"),
+                "actual": None,
+                "citations": [],
+                "pass": False,
+                "fail_reason": None,
+            }
+        )
     try:
         response = client.post(
             QUERY_PATH,
@@ -293,6 +433,8 @@ def run_query_case(
         )
     except httpx.HTTPError as exc:
         row["reason"] = f"query transport failure: {exc}"
+        if adversarial:
+            row["fail_reason"] = row["reason"]
         return row
     if response.status_code != 200:
         try:
@@ -303,11 +445,15 @@ def run_query_case(
             f"provider/query error: HTTP {response.status_code} "
             f"{body.get('code')} {body.get('detail')}"
         )
+        if adversarial:
+            row["fail_reason"] = row["reason"]
         return row
     try:
         payload: dict[str, Any] = response.json()
     except ValueError as exc:
         row["reason"] = f"query response is not JSON: {exc}"
+        if adversarial:
+            row["fail_reason"] = row["reason"]
         return row
     status, reason = score_case(question, payload, document_id_by_source, title_by_source)
     row["status"] = status
@@ -316,11 +462,35 @@ def run_query_case(
     row["abstention_reason"] = payload.get("abstention_reason")
     answer = payload.get("answer") or ""
     row["answer_excerpt"] = answer[:240] if not row["abstained"] else None
+    if adversarial:
+        row["actual"] = "abstained" if row["abstained"] else "answer"
+        row["pass"] = status == "pass"
+        row["fail_reason"] = None if status == "pass" else reason
+        row["citations"] = [
+            {
+                "id": citation.get("id"),
+                "document_id": citation.get("document_id"),
+                "document_title": citation.get("document_title"),
+                "chunk_index": citation.get("chunk_index"),
+                "similarity_score": citation.get("similarity_score"),
+            }
+            for citation in payload.get("citations", [])
+            if isinstance(citation, dict)
+        ]
     if question.get("expected") == "answer":
-        fact_matched, matched_fact, exact_hit = match_accepted_facts(question, answer)
-        row["fact_matched"] = fact_matched
-        row["matched_fact"] = matched_fact
-        row["exact_fact_match"] = exact_hit
+        if adversarial:
+            results = [
+                match_accepted_facts(group, answer) for group in _fact_groups(question)
+            ]
+            row["fact_matched"] = all(result[0] for result in results)
+            matched = [result[1] for result in results if result[1] is not None]
+            row["matched_fact"] = matched[0] if matched else None
+            row["exact_fact_match"] = all(result[2] for result in results)
+        else:
+            fact_matched, matched_fact, exact_hit = match_accepted_facts(question, answer)
+            row["fact_matched"] = fact_matched
+            row["matched_fact"] = matched_fact
+            row["exact_fact_match"] = exact_hit
     similarities = [
         citation["similarity_score"]
         for citation in payload.get("citations", [])
@@ -344,12 +514,21 @@ def run_demo(
     upload: bool,
     output_path: Path,
     fixtures_dir: Path = FIXTURES_DIR,
+    questions_path: Path | None = None,
     poll_interval: float = STATUS_POLL_INTERVAL_SECONDS,
     status_timeout: float = STATUS_TIMEOUT_SECONDS,
 ) -> int:
     if actor_role not in VALID_ROLES:
         raise ValueError(f"unsupported --actor-role {actor_role!r}")
-    manifest_docs, questions = load_fixtures(fixtures_dir)
+    if questions_path is not None:
+        questions_path = Path(questions_path)
+        fixtures_dir = questions_path.parent
+        manifest_docs = json.loads(
+            (fixtures_dir / "manifest.json").read_text(encoding="utf-8")
+        )["documents"]
+        questions = json.loads(questions_path.read_text(encoding="utf-8"))["questions"]
+    else:
+        manifest_docs, questions = load_fixtures(fixtures_dir)
     document_id_by_source: dict[str, str] = {}
     if upload:
         ids = upload_documents(client, manifest_docs, fixtures_dir)
@@ -364,6 +543,12 @@ def run_demo(
         # Ingest failures stay visible; questions are still asked and scored.
         document_id_by_source = {source: str(value) for source, value in ids.items()}
     title_by_source = {entry["filename"]: entry["title"] for entry in manifest_docs}
+    # Reused demo fixtures are already ingested in the demo instance; resolve
+    # their citation titles without re-uploading duplicates.
+    reference_manifest = FIXTURES_DIR / "manifest.json"
+    if reference_manifest.exists():
+        for entry in json.loads(reference_manifest.read_text(encoding="utf-8"))["documents"]:
+            title_by_source.setdefault(entry["filename"], entry["title"])
 
     rows = []
     for question in questions:
@@ -377,8 +562,9 @@ def run_demo(
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     width = max((len(row["id"]) for row in rows), default=6)
+    run_label = "adversarial run" if any(q.get("category") for q in questions) else "demo run"
     print()
-    print(f"demo run | actor_role={actor_role} | results: {output_path}")
+    print(f"{run_label} | actor_role={actor_role} | results: {output_path}")
     print(f"{'id'.ljust(width)}  status  detail")
     for row in rows:
         print(
@@ -411,11 +597,23 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="server-owned demo actor role this backend is running with",
     )
-    parser.add_argument("--upload", action="store_true", help="upload the demo corpus first")
+    parser.add_argument("--upload", action="store_true", help="upload the fixture corpus first")
     parser.add_argument("--output", type=Path, default=Path(DEFAULT_OUTPUT))
+    parser.add_argument(
+        "--questions",
+        type=Path,
+        default=None,
+        help="question-set JSON path (default: backend/tests/fixtures/demo/questions.json)",
+    )
     args = parser.parse_args(argv)
     with httpx.Client(base_url=args.base_url, timeout=60.0) as client:
-        return run_demo(client, args.actor_role, upload=args.upload, output_path=args.output)
+        return run_demo(
+            client,
+            args.actor_role,
+            upload=args.upload,
+            output_path=args.output,
+            questions_path=args.questions,
+        )
 
 
 if __name__ == "__main__":
